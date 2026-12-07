@@ -16,7 +16,9 @@
 | `gpt-image-1k-th` | `POST /v1/images/generations` | `POST /v1/images/edits` | 固定 `1024x1024` |
 | `gpt-image-2-adobe` | `POST /v1/images/generations` | 不支持 | 三个固定尺寸 |
 | `grok-imagine-image` | `POST /v1/images/generations` | `POST /v1/images/edits` | `resolution` + `aspect_ratio` |
+| `grok-imagine-image-2.0` | `POST /v1/images/generations` | `POST /v1/images/edits` | `size` + `aspect_ratio` |
 | `nano-banana-2` | `POST /v1/responses` | `POST /v1/responses` | `image_size` + `aspect_ratio` |
+| `nano-banana-2.1` | `POST /v1/responses` | `POST /v1/responses` | `image_size` + `aspect_ratio` |
 | `nano-banana-pro` | `POST /v1/responses` | `POST /v1/responses` | `image_size` + `aspect_ratio` |
 
 `/v1/images/edits` 用 `multipart/form-data` 上传：一张图字段名 `image`，多张图用 `image[]`。Nano Banana 把图片放进请求体，见下文。
@@ -154,13 +156,29 @@
 
 上游工具文档的实测交付文件固定为 `768x1152`，不随 `resolution` 和 `aspect_ratio` 变化。需要确定尺寸或比例时，不用 Grok。
 
-## Nano Banana 2 和 Nano Banana Pro
+## Grok Imagine Image 2.0 {#grok-imagine-image-2-0}
 
-两个模型都走 `POST /v1/responses`，文字、参考图和修改指令都放在 `input[0].content` 里，不能写成顶层 `prompt` 或 `images` 字段。
+文生图使用 `POST /v1/images/generations`，模型 ID 为 `grok-imagine-image-2.0`。
 
 | 参数 | 写法 |
 | --- | --- |
-| `response_format.image_size` | Nano Banana 2：`512`、`1K`、`2K`、`4K`；Nano Banana Pro：`1K`、`2K`、`4K` |
+| `size` | `1K`、`2K`、`4K` |
+| `aspect_ratio` | `1:1`、`16:9`、`9:16`、`4:3`、`3:4` |
+| `quality` | `low`、`medium`、`high`，省略时使用模型默认值 |
+| `n` | 每次请求填 `1` |
+| `response_format` | `b64_json` 或 `url` |
+
+尺寸档位对应输出图片的长边。4K 可能由生成结果缩放得到。
+
+参考图和修图使用 `POST /v1/images/edits`。通过表单上传 `image` 或 `image[]`，附上 `model` 和 `prompt`，省略尺寸、比例和质量参数。
+
+## Nano Banana 2、2.1 和 Nano Banana Pro {#nano-banana-2-和-nano-banana-pro}
+
+三个模型都走 `POST /v1/responses`。`nano-banana-2.1` 沿用 Nano Banana 2 的请求格式。把文字、参考图和修改指令放在 `input[0].content` 中。
+
+| 参数 | 写法 |
+| --- | --- |
+| `response_format.image_size` | Nano Banana 2 和 2.1：`512`、`1K`、`2K`、`4K`；Nano Banana Pro：`1K`、`2K`、`4K` |
 | `response_format.aspect_ratio` | `1:1`、`3:2`、`2:3`、`3:4`、`4:3`、`4:5`、`5:4`、`9:16`、`16:9`、`21:9`、`9:21`、`1:4`、`4:1`、`1:8`、`8:1` |
 | `response_format.mime_type` | `image/png` |
 | `stream` | `false` |
@@ -169,13 +187,13 @@
 
 不使用 `quality`、`size` 和 `output_format`。
 
-两个模型的工具默认参数都是 `1k`、`1:1`；`--resolution 1k` 写入请求体时为 `image_size: "1K"`。
+V0.9.7 生图工具中，Nano Banana 2 和 Pro 的默认参数都是 `1k`、`1:1`；`--resolution 1k` 写入请求体时为 `image_size: "1K"`。
 
-最小请求体：
+Nano Banana 2.1 的最小请求体。调用 Nano Banana 2 或 Pro 时，替换对应的模型 ID。
 
 ```json
 {
-  "model": "nano-banana-2",
+  "model": "nano-banana-2.1",
   "input": [{
     "role": "user",
     "content": [{

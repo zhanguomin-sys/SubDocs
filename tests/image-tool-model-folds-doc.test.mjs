@@ -26,7 +26,11 @@ const modelSections = [
     required: ['`resolution`', '`aspect_ratio`', '`1k`、`2k`', '`low`、`medium`、`high`', '`768x1152`'],
   },
   {
-    heading: '## Nano Banana 2 和 Nano Banana Pro',
+    heading: '## Grok Imagine Image 2.0 {#grok-imagine-image-2-0}',
+    required: ['`grok-imagine-image-2.0`', '`1K`、`2K`、`4K`', '`aspect_ratio`', '`POST /v1/images/edits`'],
+  },
+  {
+    heading: '## Nano Banana 2、2.1 和 Nano Banana Pro {#nano-banana-2-和-nano-banana-pro}',
     required: ['`response_format.image_size`','`512`、`1K`、`2K`、`4K`', '`1K`、`2K`、`4K`', '`1:4`、`4:1`', '`1024x1024`'],
   },
 ]
@@ -39,7 +43,7 @@ function sectionContent(heading) {
   return source.slice(contentStart, next === -1 ? undefined : next)
 }
 
-test('gives every image model its own top-level section on the params page', () => {
+test('documents the model families on the params page', () => {
   for (const modelSection of modelSections) {
     const content = sectionContent(modelSection.heading)
     for (const required of modelSection.required) {
@@ -59,12 +63,13 @@ test('lists every model endpoint in one table', () => {
     'gpt-image-1k-th',
     'gpt-image-2-adobe',
     'grok-imagine-image',
+    'grok-imagine-image-2.0',
     'nano-banana-2',
+    'nano-banana-2.1',
     'nano-banana-pro',
   ]
   const tableModels = [...content.matchAll(/^\| `([^`]+)` \|/gm)].map((match) => match[1])
   assert.deepEqual(tableModels, models)
-  assert.equal(new Set(tableModels).size, 10)
   for (const model of models) {
     assert.ok(content.includes(`| \`${model}\` |`), `missing endpoint row: ${model}`)
   }

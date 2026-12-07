@@ -667,7 +667,7 @@ export const TEXT_MODELS = [
 export const IMAGE_GROUP = {
   id: 'image',
   name: '生图分组',
-  description: '图片模型按当前分组默认价计费，单位为人民币 / 张',
+  description: '专门画图分组的模型及人民币计费信息',
 }
 
 export const IMAGE_MODELS = [
@@ -738,6 +738,13 @@ export const IMAGE_MODELS = [
     groupCnyPerImage: 0.10,
   },
   {
+    id: 'grok-imagine-image-2.0',
+    name: 'Grok Imagine Image 2.0',
+    description: '支持文生图、参考图和修图，文生图可选尺寸档位和比例',
+    route: '/v1/images/generations',
+    spec: '1K / 2K / 4K',
+  },
+  {
     id: 'nano-banana-pro',
     name: 'Nano Banana Pro',
     description: '高质量图片生成，适合复杂画面、细节和成品图',
@@ -752,6 +759,13 @@ export const IMAGE_MODELS = [
     route: '/v1/responses',
     spec: '1K / 2K / 4K',
     groupCnyPerImage: 0.12,
+  },
+  {
+    id: 'nano-banana-2.1',
+    name: 'Nano Banana 2.1',
+    description: '支持文生图、参考图和修图，可选多种宽高比',
+    route: '/v1/responses',
+    spec: '512 / 1K / 2K / 4K',
   },
 ]
 

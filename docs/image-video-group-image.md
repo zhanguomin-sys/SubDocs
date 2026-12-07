@@ -79,7 +79,9 @@ curl -fsSL https://docs.myautoapi.com/install/myautoapi-imagines-tool/install.sh
 | `nano-banana-2` | 可传特殊比例，例如 4:1、1:8 |
 | `nano-banana-pro` | 明确指定时使用；上游工具实测为 1024x1024 |
 
-当前支持上表 10 个模型。用其它模型时，在说法里写模型名。尺寸和参数看 [生图参数汇总](/images/params)，价格看 [模型价格](/models)。
+V0.9.7 当前支持上表 10 个模型。要指定其中一个模型，在对话中写明模型名。尺寸和参数看 [生图参数汇总](/images/params)，价格看 [模型价格](/models)。
+
+可通过生图 API 调用 [Grok Imagine Image 2.0](/images/params#grok-imagine-image-2-0) 和 [Nano Banana 2.1](/images/params#nano-banana-2-和-nano-banana-pro)。
 
 </details>
 

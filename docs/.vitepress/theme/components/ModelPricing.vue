@@ -186,7 +186,7 @@ const PRICE_FIELDS = [
         <span v-if="isGptCategory">一般模型按官方价 × 分组倍率；GPT-6 Astra 缓存读取按实测 $2 计费</span>
         <span v-else-if="isRmbTextCategory">分组价格 = 官方人民币价格 × 分组倍率</span>
         <span v-else-if="!isImageCategory">分组价格 = 官方美元价格 × 分组倍率</span>
-        <span v-else>生图分组价格按人民币固定价计费</span>
+        <span v-else>生图分组价格以人民币显示</span>
       </div>
       <span class="pricing-rule-example">
         {{ pricingRuleExample }}
@@ -405,7 +405,7 @@ const PRICE_FIELDS = [
 
         <div class="pricing-description">
           <strong>绘图价格：</strong>
-          <span>当前分组按模型设置默认人民币价格，图片请求按张计费。</span>
+          <span>下表中已确认的价格以人民币 / 张显示。</span>
         </div>
 
         <div class="pricing-table-scroll">
@@ -459,11 +459,12 @@ const PRICE_FIELDS = [
                     </div>
                     <span class="table-subvalue">按分辨率计费</span>
                   </template>
-                  <template v-else>
+                  <template v-else-if="model.groupCnyPerImage != null">
                     <strong class="group-price">{{ formatCny(calculateImagePriceCny(model.groupCnyPerImage)) }}</strong>
                     <span class="price-unit">/ 张</span>
                     <span class="table-subvalue">{{ model.priceNote ?? '当前分组默认价' }}</span>
                   </template>
+                  <span v-else class="table-subvalue">本站分组价格待确认</span>
                 </td>
               </tr>
             </tbody>

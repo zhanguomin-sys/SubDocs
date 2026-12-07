@@ -960,7 +960,9 @@ test('keeps the requested drawing prices in RMB without applying USD conversion'
   assert.equal(calculateImagePriceCny(0.05), 0.05)
   assert.equal(calculateImagePriceCny(0.2), 0.2)
   const requestedPrices = new Map(
-    IMAGE_MODELS.map((model) => [model.id, calculateImagePriceCny(model.groupCnyPerImage)]),
+    IMAGE_MODELS
+      .filter((model) => model.groupCnyPerImage != null)
+      .map((model) => [model.id, calculateImagePriceCny(model.groupCnyPerImage)]),
   )
 
   assert.deepEqual(
@@ -1043,7 +1045,7 @@ test('removes nonexistent GPT Image size aliases and the YS model from the prici
   }
 })
 
-test('publishes only the two requested Nano Banana models and RMB prices', () => {
+test('publishes the three Nano Banana models and their verified RMB prices', () => {
   assert.deepEqual(
     IMAGE_MODELS
       .filter((model) => model.id.startsWith('nano-banana'))
@@ -1051,6 +1053,7 @@ test('publishes only the two requested Nano Banana models and RMB prices', () =>
     [
       { id: 'nano-banana-pro', groupCnyPerImage: 0.25 },
       { id: 'nano-banana-2', groupCnyPerImage: 0.12 },
+      { id: 'nano-banana-2.1', groupCnyPerImage: undefined },
     ],
   )
 })
