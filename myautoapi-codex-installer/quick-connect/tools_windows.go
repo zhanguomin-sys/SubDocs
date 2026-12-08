@@ -18,8 +18,7 @@ import (
 )
 
 const (
-	modelReceipt      = "myautoapi-models.release"
-	defaultImageModel = "gpt-image-2.6-flare"
+	modelReceipt = "myautoapi-models.release"
 )
 
 type ToolStatus struct {
@@ -218,7 +217,11 @@ func (a *App) InstallTool(kind, source, input string) (ToolResult, error) {
 		if err := installImagePackage(a.ctx, root, payload, key); err != nil {
 			return ToolResult{}, err
 		}
-		message = "绘图工具 V" + targetVersion + " 已安装。"
+		backup, err := applyConfig(filepath.Join(root, "AGENTS.md"), imageDefaultsConfig)
+		if err != nil {
+			return ToolResult{}, fmt.Errorf("绘图工具已安装，但未能写入默认模型与尺寸。请确认 Codex 的 AGENTS.md 可写后重试：%w", err)
+		}
+		message = report("绘图工具 V"+targetVersion+" 已安装。默认使用 "+defaultImageModel+" 生成 2K 静态图。", backup)
 	case modelsTool:
 		script, err := bundle.modelScript()
 		if err != nil {

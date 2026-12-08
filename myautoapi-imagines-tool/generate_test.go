@@ -5,6 +5,10 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -16,8 +20,23 @@ import (
 	"time"
 )
 
-var tinyPNG = mustDecodeBase64("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/T6R2JQAAAABJRU5ErkJggg==")
-var tinyJPEG = []byte{0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x01, 0x00, 0x01, 0x03, 0x01, 0x11, 0x00, 0x02, 0x11, 0x00, 0x03, 0x11, 0x00, 0xff, 0xd9}
+var testPixel = testPixelImage()
+var tinyPNG = encodeTestImage(func(w io.Writer) error { return png.Encode(w, testPixel) })
+var tinyJPEG = encodeTestImage(func(w io.Writer) error { return jpeg.Encode(w, testPixel, nil) })
+
+func encodeTestImage(encode func(io.Writer) error) []byte {
+	var buffer bytes.Buffer
+	if err := encode(&buffer); err != nil {
+		panic(err)
+	}
+	return buffer.Bytes()
+}
+
+func testPixelImage() image.Image {
+	img := image.NewRGBA(image.Rect(0, 0, 1, 1))
+	img.Set(0, 0, color.White)
+	return img
+}
 
 func TestNativeGenerationWritesOnlyTheFinalImage(t *testing.T) {
 	root := prepareNativeAuth(t)
@@ -26,7 +45,7 @@ func TestNativeGenerationWritesOnlyTheFinalImage(t *testing.T) {
 		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil {
 			t.Fatal(err)
 		}
-		if payload["model"] != modelName || payload["size"] != defaultSize || payload["quality"] != defaultQuality || payload["output_format"] != defaultOutputFormat || payload["n"] != float64(1) {
+		if payload["model"] != flareModelName || payload["size"] != gptImage25DefaultSize || payload["quality"] != defaultQuality || payload["output_format"] != defaultOutputFormat || payload["n"] != float64(1) {
 			t.Fatalf("unexpected payload: %v", payload)
 		}
 		response.Header().Set("Content-Type", "application/json")
@@ -374,8 +393,8 @@ func TestSingleRequestModelsUseOneRequestPerOutput(t *testing.T) {
 		name    string
 		quality string
 	}{
-		{thModelName, thDefaultQuality},
-		{adobeModelName, adobeDefaultQuality},
+		{legacyFlareModelName, defaultQuality},
+		{legacySunburstModelName, defaultQuality},
 	}
 	for _, model := range models {
 		t.Run(model.name, func(t *testing.T) {
@@ -442,7 +461,7 @@ func TestNativeEditSendsMultipartImages(t *testing.T) {
 		if err := request.ParseMultipartForm(10 * 1024 * 1024); err != nil {
 			t.Fatal(err)
 		}
-		if request.FormValue("model") != modelName || request.FormValue("prompt") != "只修改背景，保留主体" || request.FormValue("n") != "1" {
+		if request.FormValue("model") != flareModelName || request.FormValue("prompt") != "只修改背景，保留主体" || request.FormValue("n") != "1" {
 			t.Fatalf("unexpected edit fields: %v", request.Form)
 		}
 		files := request.MultipartForm.File["image[]"]
@@ -668,7 +687,7 @@ func TestBananaEmptyReferenceReportsActualSizeRule(t *testing.T) {
 	}
 }
 
-func TestTHModelEditUsesSelectedModel(t *testing.T) {
+func TestGPTImageEditUsesSelectedModel(t *testing.T) {
 	root := prepareNativeAuth(t)
 	input := filepath.Join(root, "参考图.png")
 	if err := os.WriteFile(input, tinyPNG, 0o666); err != nil {
@@ -678,8 +697,8 @@ func TestTHModelEditUsesSelectedModel(t *testing.T) {
 		if err := request.ParseMultipartForm(10 * 1024 * 1024); err != nil {
 			t.Fatal(err)
 		}
-		if request.FormValue("model") != thModelName || request.FormValue("quality") != thDefaultQuality || request.FormValue("size") != thDefaultSize {
-			t.Fatalf("unexpected TH edit fields: %v", request.Form)
+		if request.FormValue("model") != legacyFlareModelName || request.FormValue("quality") != defaultQuality || request.FormValue("size") != gptImage25DefaultSize {
+			t.Fatalf("unexpected GPT Image edit fields: %v", request.Form)
 		}
 		response.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(response).Encode(map[string]any{
@@ -690,7 +709,7 @@ func TestTHModelEditUsesSelectedModel(t *testing.T) {
 
 	options, err := parseEditOptions([]string{
 		"--prompt", "把杯子改成红色",
-		"--model", thModelName,
+		"--model", legacyFlareModelName,
 		"--image", input,
 		"--output-dir", filepath.Join(root, "images"),
 	})
@@ -721,8 +740,8 @@ func TestNativeEditRejectsNonImageBeforeRequest(t *testing.T) {
 	if requests.Load() != 0 {
 		t.Fatal("non-image input reached the API")
 	}
-	if _, err := os.Stat(filepath.Join(root, "images")); !os.IsNotExist(err) {
-		t.Fatalf("non-image edit created user output: %v", err)
+	if entries, err := os.ReadDir(filepath.Join(root, "images")); err != nil || len(entries) != 0 {
+		t.Fatalf("non-image edit left output files: %v, %v", entries, err)
 	}
 }
 
@@ -882,8 +901,8 @@ func TestNativeGenerationFailureLeavesNoUserFiles(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "HTTP 429") || strings.Contains(err.Error(), "fake-key-not-real") {
 		t.Fatalf("unexpected failure: %v", err)
 	}
-	if _, statErr := os.Stat(outputDir); !os.IsNotExist(statErr) {
-		t.Fatalf("failure created user output: %v", statErr)
+	if entries, readErr := os.ReadDir(outputDir); readErr != nil || len(entries) != 0 {
+		t.Fatalf("failure left output files: %v, %v", entries, readErr)
 	}
 }
 
@@ -898,7 +917,7 @@ func TestNativeCLIReturnsSimpleGenerationFailureAndDiagnostic(t *testing.T) {
 	if err := json.Unmarshal(stderr.Bytes(), &summary); err != nil {
 		t.Fatal(err)
 	}
-	if summary["ok"] != false || summary["error"] != generationFailureMessage {
+	if summary["ok"] != false || summary["request_sent"] != false || summary["stage"] != "prepare" || !strings.Contains(fmt.Sprint(summary["error"]), "图片数量") {
 		t.Fatalf("unexpected customer error: %v", summary)
 	}
 	diagnostic, _ := summary["diagnostic"].(string)
@@ -926,8 +945,8 @@ func TestNativeGenerationRejectsNonImageURLBody(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "不是支持的图片格式") {
 		t.Fatalf("expected non-image rejection, got %v", err)
 	}
-	if _, statErr := os.Stat(outputDir); !os.IsNotExist(statErr) {
-		t.Fatalf("non-image response created user output: %v", statErr)
+	if entries, err := os.ReadDir(outputDir); err != nil || len(entries) != 0 {
+		t.Fatalf("non-image response left output files: %v, %v", entries, err)
 	}
 }
 
@@ -1010,17 +1029,27 @@ func TestNativeCLISupportsGPTImage25GenerationAndEdit(t *testing.T) {
 	}
 }
 
-func TestNativeCLIKeepsGPTImage2DefaultsAndQualityBoundary(t *testing.T) {
-	options, err := parseGenerationOptions([]string{"--prompt", "x", "--model", "gpt-image-2"})
-	if err != nil {
-		t.Fatal(err)
+func TestNativeCLIAllowsExactlyTheNineImageModels(t *testing.T) {
+	models := []string{
+		"gpt-image-2.6-flare", "gpt-image-2.6-sunburst",
+		"gpt-image-2.5-flare", "gpt-image-2.5-sunburst",
+		"grok-imagine-image", "grok-imagine-image-2.0",
+		"nano-banana-2", "nano-banana-2.1", "nano-banana-pro",
 	}
-	if options.size != "1024x1024" || options.quality != "high" {
-		t.Fatalf("gpt-image-2 defaults changed: %+v", options)
+	if len(imageModelSpecs) != len(models) || len(supportedImageModels) != len(models) {
+		t.Fatal("unexpected image catalog size")
 	}
-	for _, quality := range []string{"xhigh", "max"} {
-		if _, err := parseGenerationOptions([]string{"--prompt", "x", "--model", "gpt-image-2", "--quality", quality}); err == nil {
-			t.Fatalf("gpt-image-2 accepted GPT Image 2.5-only quality %s", quality)
+	for _, model := range models {
+		if _, err := parseGenerationOptions([]string{"--prompt", "x", "--model", model}); err != nil {
+			t.Fatalf("generation rejected %s: %v", model, err)
+		}
+		if _, err := parseEditOptions([]string{"--prompt", "x", "--model", model, "--image", "input.png"}); err != nil {
+			t.Fatalf("edit rejected %s: %v", model, err)
+		}
+	}
+	for _, model := range []string{"gpt-image-2", "gpt-image-1k-th", "gpt-image-2-adobe"} {
+		if _, err := parseGenerationOptions([]string{"--prompt", "x", "--model", model}); err == nil {
+			t.Fatalf("deprecated model %s was accepted", model)
 		}
 	}
 }
@@ -1109,9 +1138,9 @@ func TestNativeCLIUsesPerModelCapabilities(t *testing.T) {
 		ratio      string
 		resolution string
 	}{
-		{modelName, defaultSize, defaultQuality, "", ""},
-		{thModelName, thDefaultSize, thDefaultQuality, "", ""},
-		{adobeModelName, adobeDefaultSize, adobeDefaultQuality, "", ""},
+		{flareModelName, gptImage25DefaultSize, defaultQuality, "", ""},
+		{grok20ModelName, "", "", grokDefaultRatio, grokDefaultResolution},
+		{banana21ModelName, "", "", bananaDefaultRatio, bananaDefaultResolution},
 		{grokModelName, "", "", grokDefaultRatio, grokDefaultResolution},
 		{banana2ModelName, "", "", bananaDefaultRatio, bananaDefaultResolution},
 		{bananaProModelName, "", "", bananaDefaultRatio, bananaDefaultResolution},
@@ -1123,15 +1152,6 @@ func TestNativeCLIUsesPerModelCapabilities(t *testing.T) {
 		}
 		if options.size != test.size || options.quality != test.quality || options.aspectRatio != test.ratio || options.resolution != test.resolution {
 			t.Fatalf("unexpected defaults for model %s: %+v", test.model, options)
-		}
-	}
-	for _, size := range []string{"1024x1536", "1536x2304", "2304x3456"} {
-		options, err := parseGenerationOptions([]string{"--prompt", "x", "--model", adobeModelName, "--size", size})
-		if err != nil {
-			t.Fatalf("Adobe size %s rejected: %v", size, err)
-		}
-		if options.size != size || options.quality != adobeDefaultQuality {
-			t.Fatalf("unexpected Adobe options for %s: %+v", size, options)
 		}
 	}
 	for _, ratio := range []string{"1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"} {
@@ -1159,16 +1179,11 @@ func TestNativeCLIUsesPerModelCapabilities(t *testing.T) {
 	for _, arguments := range [][]string{
 		{"--prompt", "x", "--model", "ad-gpt-image-2-mx"},
 		{"--prompt", "x", "--model", "gpt-image-1k-adobe"},
-		{"--prompt", "x", "--model", adobeModelName, "--quality", "high"},
-		{"--prompt", "x", "--model", adobeModelName, "--size", "1024x1024"},
-		{"--prompt", "x", "--model", adobeModelName, "--size", "2048x3072"},
-		{"--prompt", "x", "--model", thModelName, "--quality", "medium"},
-		{"--prompt", "x", "--model", thModelName, "--size", "1024x1536"},
 		{"--prompt", "x", "--model", grokModelName, "--size", "1024x1024"},
 		{"--prompt", "x", "--model", grokModelName, "--aspect-ratio", "21:9"},
 		{"--prompt", "x", "--model", grokModelName, "--resolution", "4k"},
 		{"--prompt", "x", "--model", grokModelName, "--n", "10"},
-		{"--prompt", "x", "--model", modelName, "--aspect-ratio", "16:9"},
+		{"--prompt", "x", "--model", flareModelName, "--aspect-ratio", "16:9"},
 		{"--prompt", "x", "--model", banana2ModelName, "--size", "1024x1024"},
 		{"--prompt", "x", "--model", banana2ModelName, "--quality", "high"},
 		{"--prompt", "x", "--model", bananaProModelName, "--resolution", "512"},
@@ -1181,41 +1196,27 @@ func TestNativeCLIUsesPerModelCapabilities(t *testing.T) {
 	if _, err := parseEditOptions([]string{"--prompt", "x", "--model", grokModelName, "--image", "input.png", "--resolution", "2k"}); err == nil {
 		t.Fatal("Grok edit accepted generation-only resolution")
 	}
-	for _, model := range []string{adobeModelName} {
-		if _, err := parseEditOptions([]string{"--prompt", "x", "--model", model, "--image", "input.png"}); err == nil || !strings.Contains(err.Error(), "只支持文生图") {
-			t.Fatalf("model %s edit should be rejected, got %v", model, err)
-		}
-	}
-	for _, quality := range []string{"low", "high"} {
-		options, err := parseEditOptions([]string{"--prompt", "x", "--model", thModelName, "--image", "input.png", "--quality", quality})
-		if err != nil {
-			t.Fatalf("TH edit quality %s rejected: %v", quality, err)
-		}
-		if options.size != thDefaultSize || options.model != thModelName {
-			t.Fatalf("unexpected TH edit options: %+v", options)
-		}
-	}
 }
 
 func TestOutputNamesAreFlatSafeAndNeverOverwrite(t *testing.T) {
 	outputDir := t.TempDir()
-	first, err := saveOutputImage(outputDir, `  红苹果:白色/背景.png  `, "png", tinyPNG)
+	first, err := saveOutputImage(outputDir, `  红苹果:白色/背景.png  `, "png", tinyPNG, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := saveOutputImage(outputDir, `红苹果:白色/背景.png`, "png", tinyPNG)
+	second, err := saveOutputImage(outputDir, `红苹果:白色/背景.png`, "png", tinyPNG, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	reserved, err := saveOutputImage(outputDir, "CON", "png", tinyPNG)
+	reserved, err := saveOutputImage(outputDir, "CON", "png", tinyPNG, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	reservedWithSuffix, err := saveOutputImage(outputDir, "AUX.定稿", "png", tinyPNG)
+	reservedWithSuffix, err := saveOutputImage(outputDir, "AUX.定稿", "png", tinyPNG, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	dotted, err := saveOutputImage(outputDir, "角色V1.2定稿", "png", tinyPNG)
+	dotted, err := saveOutputImage(outputDir, "角色V1.2定稿", "png", tinyPNG, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1295,9 +1296,9 @@ func responsesImageBody(content []byte, declaredMimeType string) map[string]any 
 func testGenerationOptions(outputDir string) generationOptions {
 	return generationOptions{
 		prompt:       "一颗红苹果",
-		model:        modelName,
+		model:        flareModelName,
 		n:            1,
-		size:         defaultSize,
+		size:         gptImage25DefaultSize,
 		quality:      defaultQuality,
 		outputFormat: defaultOutputFormat,
 		outputDir:    outputDir,

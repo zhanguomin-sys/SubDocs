@@ -207,7 +207,7 @@ function renderToolStatus(status) {
   find('tool-latest').textContent = status.onlineVersion ? 'V' + status.onlineVersion : '未查询'
   find('tool-versions').hidden = false
   find('tool-description').textContent = isImage
-    ? '安装 MyAutoAPI 绘图工具和 Codex 技能。首次安装请填写专门画图分组的密钥。安装成功后会自动关闭 ChatGPT/Codex。'
+    ? '安装 MyAutoAPI 绘图工具和 Codex 技能。默认使用 gpt-image-2.6-sunburst，静态图默认 2K。首次安装请填写专门画图分组的密钥。'
     : '将国产模型加到 Codex，保留现有 GPT、默认模型和密钥。导入成功后会自动关闭 ChatGPT/Codex。'
   find('tool-form').hidden = false
   find('image-key-section').hidden = !isImage

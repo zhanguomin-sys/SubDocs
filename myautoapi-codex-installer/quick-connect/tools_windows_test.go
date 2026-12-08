@@ -48,7 +48,7 @@ func TestWindowsAssistantInstallsRepositoryPackagesWithMockGateway(t *testing.T)
 		case "/v1/models":
 			model := gpt62Model
 			if imageAccess.Load() && bearer == "Bearer "+key {
-				model = defaultImageModel
+				model = "gpt-image-2.6-sunburst"
 			}
 			fmt.Fprintf(w, `{"data":[{"id":%q}]}`, model)
 		default:
@@ -104,6 +104,18 @@ func TestWindowsAssistantInstallsRepositoryPackagesWithMockGateway(t *testing.T)
 	imageAccess.Store(true)
 	if _, err := app.InstallTool(imageTool, "bundled", ""); err != nil {
 		t.Fatal(err)
+	}
+	after, err := os.ReadFile(filepath.Join(root, "AGENTS.md"))
+	if err != nil || bytes.Count(after, []byte(imageDefaultsStart)) != 1 ||
+		bytes.Count(after, []byte(imageDefaultsEnd)) != 1 ||
+		!bytes.Contains(after, []byte("# Existing test notes")) {
+		t.Fatal("image reinstall removed notes or duplicated the scoped model defaults")
+	}
+	for _, want := range []string{"gpt-image-2.6-sunburst", "--size '2048x2048'", "--size '2048x1152'", "--size '1152x2048'"} {
+		blockStart := bytes.Index(after, []byte(imageDefaultsStart))
+		if !bytes.Contains(after[blockStart:], []byte(want)) {
+			t.Fatalf("installed drawing default missing %q", want)
+		}
 	}
 	// Only read a synthetic credential in this test directory.
 	keyPath := filepath.Join(root, "tools", "myautoapi-imagines-tool", "api-key")

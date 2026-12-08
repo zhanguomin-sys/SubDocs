@@ -2,8 +2,8 @@
 
 set -euo pipefail
 
-release_revision="V0.9.7"
-release_base="https://docs.myautoapi.com/install/myautoapi-imagines-tool/current"
+release_revision="V0.9.11"
+release_base="https://docs.myautoapi.com/install/myautoapi-imagines-tool/releases/v0.9.11"
 
 if ! command -v curl >/dev/null 2>&1; then
   echo "安装失败：未找到 curl，无法下载安装程序。" >&2
@@ -19,22 +19,22 @@ fi
 
 case "$system_name/$machine_name/$translated" in
   Darwin/arm64/*|Darwin/x86_64/1)
-    artifact="myautoapi-imagines-tool-darwin-arm64"
-    expected_sha256="0e912ba909d426749934e77adba809819b200abed2210814d91241f5877bc502"
+    artifact="myautoapi-imagines-tool-v0.9.11-darwin-arm64"
+    expected_sha256="3ea765390dbcd552d73207b41f8a685ebbd56cd8a61303faeaab6f21fc145dbf"
     expected_binary_format="macho-arm64"
     ;;
   Darwin/x86_64/*)
-    artifact="myautoapi-imagines-tool-darwin-amd64"
-    expected_sha256="26681fa275ca0901239958474c73afa0f4cfb3ecab3487478edce8a839345841"
+    artifact="myautoapi-imagines-tool-v0.9.11-darwin-amd64"
+    expected_sha256="4040a9c0eaf96bde79330c3832f18f039e3297fe68e7e188d06d8f846af959ed"
     expected_binary_format="macho-x86_64"
     ;;
   Linux/x86_64/*|Linux/amd64/*)
-    artifact="myautoapi-imagines-tool-linux-amd64"
-    expected_sha256="ad7802bb23f50636bbc64df2fd53031c7016434fee2bafbc2f43af5a7267bfdb"
+    artifact="myautoapi-imagines-tool-v0.9.11-linux-amd64"
+    expected_sha256="9b190bcbb879466ebe5065fdff97c3faec448634490cd236ccdd9d5bd8bee71e"
     expected_binary_format="elf-x86_64"
     ;;
   *)
-    echo "安装失败：V0.9.7 仅支持 64 位 x64 Linux、Apple Silicon Mac 或 Intel 64 位 Mac，当前为 $system_name/$machine_name。" >&2
+    echo "安装失败：V0.9.11 仅支持 64 位 x64 Linux、Apple Silicon Mac 或 Intel 64 位 Mac，当前为 $system_name/$machine_name。" >&2
     exit 1
     ;;
 esac
@@ -92,7 +92,7 @@ else
   trap 'exit 130' INT
   trap 'exit 143' TERM
 
-  echo "正在下载中转站生图工具 V0.9.7……"
+  echo "正在下载中转站生图工具 V0.9.11……"
   curl --fail --location --progress-bar --show-error --proto '=https' --proto-redir '=https' --tlsv1.2 \
     "$release_base/$artifact" --output "$binary_path"
 

@@ -51,8 +51,10 @@ func TestSavingContinuesAfterMiddleImageCannotBeSaved(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	paths, err := saveOutputImages(root, "画面", [][]byte{tinyPNG, tinyPNG, tinyPNG})
-	if err == nil {
+	options := testGenerationOptions(root)
+	options.n, options.outputName = 3, "画面"
+	paths, failures, err := saveImageBatch(options, func(generationOptions) ([][]byte, error) { return [][]byte{tinyPNG}, nil })
+	if len(failures) != 1 || err != nil {
 		t.Fatal("save failure was lost")
 	}
 	if len(paths) != 2 || filepath.Base(paths[1]) != "画面-3.png" {
@@ -90,7 +92,7 @@ func TestGenerationReportsSaveFailureAndKeepsLaterImages(t *testing.T) {
 	if err := json.Unmarshal(output.Bytes(), &summary); err != nil {
 		t.Fatal(err)
 	}
-	if summary["ok"] != true || summary["output_count"] != float64(2) || summary["requested_count"] != float64(3) {
+	if summary["ok"] != true || summary["output_count"] != float64(2) || summary["requested_count"] != float64(3) || summary["save_failed_count"] != float64(1) || !strings.Contains(fmt.Sprint(summary["save_error"]), "第 2 张") {
 		t.Fatalf("unexpected partial result: %v", summary)
 	}
 	if diagnostic, ok := summary["diagnostic"].(string); !ok || !strings.Contains(diagnostic, "第 2 张") {

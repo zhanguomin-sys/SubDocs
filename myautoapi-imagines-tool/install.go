@@ -76,6 +76,8 @@ type fileTransaction struct {
 }
 
 type installOptions struct {
+	keyStdin              bool
+	keepKey               bool
 	integrated            bool
 	compareProgrammingKey bool
 	failureHook           func(string) error
@@ -177,9 +179,23 @@ func installWithOptions(stdout io.Writer, input io.Reader, options installOption
 		}
 	}
 
-	pendingKey, err := promptDedicatedKey(stdout, reader)
-	if err != nil {
-		return err
+	keyOutput := stdout
+	if options.keyStdin {
+		keyOutput = io.Discard
+	}
+	var pendingKey string
+	if options.keepKey {
+		if previousState == nil {
+			return errors.New("未找到可升级的生图工具。请先使用安装入口配置绘图 Key。")
+		}
+		if _, err := loadDedicatedImageKey(layout.toolDir); err != nil {
+			return err
+		}
+	} else {
+		pendingKey, err = promptDedicatedKey(keyOutput, reader)
+		if err != nil {
+			return err
+		}
 	}
 	if options.compareProgrammingKey {
 		programmingKey, err := loadAuthJSONKey(root)
@@ -242,13 +258,15 @@ func installWithOptions(stdout io.Writer, input io.Reader, options installOption
 			return rollback(fmt.Errorf("无法写入 AGENTS.md：%w", err))
 		}
 	}
-	showInstallStep(stdout, "正在保存专门画图分组 Key……")
-	if err := transaction.write(keyPath, []byte(pendingKey), 0o600); err != nil {
-		return rollback(fmt.Errorf("无法保存专门画图分组 Key：%w", err))
-	}
-	if options.failureHook != nil {
-		if err := options.failureHook("key-written"); err != nil {
-			return rollback(fmt.Errorf("本地文件操作失败：%w", err))
+	if !options.keepKey {
+		showInstallStep(stdout, "正在保存专门画图分组 Key……")
+		if err := transaction.write(keyPath, []byte(pendingKey), 0o600); err != nil {
+			return rollback(fmt.Errorf("无法保存专门画图分组 Key：%w", err))
+		}
+		if options.failureHook != nil {
+			if err := options.failureHook("key-written"); err != nil {
+				return rollback(fmt.Errorf("本地文件操作失败：%w", err))
+			}
 		}
 	}
 	showInstallStep(stdout, "正在确认安装结果……")
@@ -280,7 +298,11 @@ func installWithOptions(stdout io.Writer, input io.Reader, options installOption
 			status = "配置"
 		}
 	}
-	fmt.Fprintln(stdout, "专门画图分组 Key 已保存。")
+	if options.keepKey {
+		fmt.Fprintln(stdout, "已保留现有专门画图分组 Key。")
+	} else {
+		fmt.Fprintln(stdout, "专门画图分组 Key 已保存。")
+	}
 	if status == "更新" {
 		fmt.Fprintf(stdout, "%s完成：%s\n", status, releaseRevision)
 	} else {
@@ -484,7 +506,7 @@ func readInstallState(layout installLayout) (*installState, error) {
 		if json.Unmarshal(content, state) != nil || state.SchemaVersion != 1 || state.ManagedBy != managedBy {
 			return nil, fmt.Errorf("目标目录无法确认由本工具管理：%s", layout.toolDir)
 		}
-		if state.Version != version() && state.Version != "0.2.0" && state.Version != "0.3.0" && state.Version != "0.4.0" && state.Version != "0.4.1" && state.Version != "0.5.0" && state.Version != "0.6.0" && state.Version != "0.7.0" && state.Version != "0.7.1" && state.Version != "0.7.2" && state.Version != "0.7.3" && state.Version != "0.7.4" && state.Version != "0.7.5" && state.Version != "0.7.6" && state.Version != "0.8.0" && state.Version != "0.8.1" && state.Version != "0.8.2" && state.Version != "0.8.3" && state.Version != "0.9.0" && state.Version != "0.9.1" {
+		if state.Version != version() && state.Version != "0.2.0" && state.Version != "0.3.0" && state.Version != "0.4.0" && state.Version != "0.4.1" && state.Version != "0.5.0" && state.Version != "0.6.0" && state.Version != "0.7.0" && state.Version != "0.7.1" && state.Version != "0.7.2" && state.Version != "0.7.3" && state.Version != "0.7.4" && state.Version != "0.7.5" && state.Version != "0.7.6" && state.Version != "0.8.0" && state.Version != "0.8.1" && state.Version != "0.8.2" && state.Version != "0.8.3" && state.Version != "0.9.0" && state.Version != "0.9.1" && state.Version != "0.9.2" && state.Version != "0.9.3" && state.Version != "0.9.4" && state.Version != "0.9.5" && state.Version != "0.9.6" && state.Version != "0.9.7" && state.Version != "0.9.8" && state.Version != "0.9.9" && state.Version != "0.9.10" {
 			return nil, fmt.Errorf("已安装版本为 %s，当前安装包为 %s；不支持直接升级。", state.Version, version())
 		}
 		return state, nil

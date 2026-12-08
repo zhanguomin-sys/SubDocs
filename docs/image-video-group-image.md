@@ -4,7 +4,7 @@ title: 安装生图工具
 
 # 安装生图工具
 
-MyAutoAPI 中转站生图工具适合在 Codex 中直接制作图片、修改产品图或生成 GIF 动图：说出要求后，结果直接显示在对话中。当前版本为 **V0.9.7**，支持识别 V0.9.6 留下的原装生图 Skill 并恢复安装。安装器自动写入工具和所需规则；先完成 [快速开始](/quick-start)。
+MyAutoAPI 中转站生图工具适合在 Codex 中直接制作图片、修改产品图或生成 GIF 动图：说出要求后，结果直接显示在对话中。当前版本为 **V0.9.11**，支持从 V0.9.7 升级。批量任务随图片返回逐张保存，并显示完成数量。安装器自动写入工具和所需规则；先完成 [快速开始](/quick-start)。
 
 ## 1. 创建专门画图分组的 API Key
 
@@ -72,25 +72,22 @@ curl -fsSL https://docs.myautoapi.com/install/myautoapi-imagines-tool/install.sh
 | `gpt-image-2.6-flare` | 默认模型，普通生图、修图和批量，默认请求 2K |
 | `gpt-image-2.6-sunburst` | 说“高清”“精修”“重要成品”时自动使用，默认请求 2K |
 | `gpt-image-2.5-flare`、`gpt-image-2.5-sunburst` | 上一代静态图模型，明确指定时使用 |
-| `gpt-image-2` | 指定时使用 |
-| `gpt-image-1k-th` | 固定 1K 方图 |
-| `gpt-image-2-adobe` | 2:3 竖图，只能文生图 |
-| `grok-imagine-image` | 明确指定时使用；上游工具实测输出尺寸固定 |
-| `nano-banana-2` | 可传特殊比例，例如 4:1、1:8 |
+| `grok-imagine-image`、`grok-imagine-image-2.0` | 按模型指定分辨率与比例。实际尺寸以返回图片为准 |
+| `nano-banana-2`、`nano-banana-2.1` | 可传特殊比例，例如 4:1、1:8 |
 | `nano-banana-pro` | 明确指定时使用；上游工具实测为 1024x1024 |
 
-V0.9.7 当前支持上表 10 个模型。要指定其中一个模型，在对话中写明模型名。尺寸和参数看 [生图参数汇总](/images/params)，价格看 [模型价格](/models)。
+V0.9.11 支持上表 9 个模型。要指定其中一个模型，在对话中写明模型名。尺寸和参数看 [生图参数汇总](/images/params)，价格看 [模型价格](/models)。
 
-可通过生图 API 调用 [Grok Imagine Image 2.0](/images/params#grok-imagine-image-2-0) 和 [Nano Banana 2.1](/images/params#nano-banana-2-和-nano-banana-pro)。
+终端工具也支持 [Grok Imagine Image 2.0](/images/params#grok-imagine-image-2-0) 和 [Nano Banana 2.1](/images/params#nano-banana-2-和-nano-banana-pro)。
 
 </details>
 
 <details>
 <summary>更新、卸载和文件位置</summary>
 
-更新：对 Codex 说“更新生图工具”，Codex 会运行工具内置更新，沿用已保存的专门画图分组 Key，无需重新输入。首次安装或更换 Key 时才使用第 2 步的安装入口。安装或更新后完全退出 Codex 再重新打开，让启动时加载新放行规则。
+使用终端安装的用户可重新运行第 2 步的安装入口，并输入专门画图分组 Key。Windows 接入助手也提供「安装绘图模型」入口。更新后完全退出并重新打开 Codex，以加载新规则。
 
-卸载：对 Codex 说“卸载中转站生图工具”。专门画图 Key 默认保留，永久删除前会单独确认。
+卸载时，使用原生工具的 `uninstall` 子命令。
 
 生成的图片保存在当前项目的 `images` 文件夹；没有打开项目时保存在桌面的 `images` 文件夹。
 

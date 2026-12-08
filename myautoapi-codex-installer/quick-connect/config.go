@@ -16,17 +16,18 @@ import (
 )
 
 const (
-	productName = "MyAutoAPI 中转快速接入助手"
-	version     = "1.2.25"
-	site        = "https://myautoapi.com"
-	api         = "https://api.myautoapi.com"
-	docs        = "https://docs.myautoapi.com"
-	qqGroup     = "685861462"
-	qqInvite    = "https://qm.qq.com/q/C2UlbcUTmK"
-	keyVariable = "MYAUTOAPI_CODEX_KEY"
-	provider    = "myautoapi"
-	gpt62Model  = "gpt-6.2-sol"
-	gpt62Effort = "high"
+	productName   = "MyAutoAPI 接入助手" + versionSuffix
+	version       = "1.2.34"
+	versionSuffix = ""
+	site          = "https://myautoapi.com"
+	api           = "https://api.myautoapi.com"
+	docs          = "https://docs.myautoapi.com"
+	qqGroup       = "685861462"
+	qqInvite      = "https://qm.qq.com/q/C2UlbcUTmK"
+	keyVariable   = "MYAUTOAPI_CODEX_KEY"
+	provider      = "myautoapi"
+	gpt62Model    = "gpt-6.2-sol"
+	gpt62Effort   = "high"
 )
 
 var keyPattern = regexp.MustCompile("^sk-[A-Za-z0-9._-]{8,500}$")

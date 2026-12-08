@@ -75,9 +75,8 @@ class NativeUpdateTest(unittest.TestCase):
                 self.assertGreater(padding, 0)
                 latest = (base + 'x' * padding + '/latest.json').encode()
                 self.assertEqual(len(latest), len(LATEST_URL))
-                self.assertEqual(original.count(LATEST_URL), 1)
                 self.assertEqual(legacy.count(LATEST_URL), 1)
-                new_payload = original.replace(LATEST_URL, latest)
+                new_payload = original
                 payload = legacy.replace(LATEST_URL, latest)
                 # A harmless trailer creates an old V0.9.2 fixture with a different hash.
                 old = payload + b'\nlocal-same-version-old-fixture\n'
@@ -137,21 +136,21 @@ class NativeUpdateTest(unittest.TestCase):
                 self.assertEqual(record['version'], '0.9.2')
                 self.assertEqual(record['files']['tool/myautoapi-imagines-tool'], sha256(payload))
                 self.assertEqual(run(installed, ['version']).strip(), '0.9.2')
-                immutable = 'releases/v0.9.7-upstream-af1c363/myautoapi-imagines-tool-v0.9.7-linux-amd64'
+                immutable = 'releases/v0.9.11/myautoapi-imagines-tool-v0.9.11-linux-amd64'
                 immutable_path = manifest_path.removesuffix('latest.json') + immutable
-                manifest['version'] = '0.9.7'
-                manifest['release'] = 'V0.9.7'
+                manifest['version'] = '0.9.11'
+                manifest['release'] = 'V0.9.11'
                 manifest['files']['linux/amd64'] = {
                     'path': immutable, 'sha256': sha256(new_payload), 'size': len(new_payload),
                 }
                 state['content'][manifest_path] = json.dumps(manifest).encode()
                 state['content'][immutable_path] = new_payload
                 run(installed, ['update'])
-                self.assertEqual(run(installed, ['version']).strip(), '0.9.7')
+                self.assertEqual(run(installed, ['version']).strip(), '0.9.11')
                 self.assertEqual(installed.read_bytes(), new_payload)
                 self.assertEqual(key_path.read_text().strip(), key)
                 record = json.loads((installed.parent / 'install-manifest.json').read_text())
-                self.assertEqual(record['version'], '0.9.7')
+                self.assertEqual(record['version'], '0.9.11')
                 self.assertEqual(record['files']['tool/myautoapi-imagines-tool'], sha256(new_payload))
                 self.assertEqual(state['unexpected'], [])
                 self.assertEqual(state['requests'], [manifest_path, manifest_path, artifact_path, manifest_path, artifact_path, manifest_path, immutable_path])

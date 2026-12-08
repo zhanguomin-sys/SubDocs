@@ -1,3 +1,3 @@
 package main
 
-const releaseRevision = "V0.9.2"
+const releaseRevision = "V0.9.11"

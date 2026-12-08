@@ -234,14 +234,20 @@ func recoverOutputs(arguments []string, stdout io.Writer) error {
 		if statErr != nil || !info.Mode().IsRegular() || info.ModTime().UnixMilli() < since || info.Size() <= 0 || info.Size() > maxResponseBytes {
 			continue
 		}
-		content, readErr := os.ReadFile(filepath.Join(root, entry.Name()))
+		path := filepath.Join(root, entry.Name())
+		file, openErr := os.Open(path)
+		if openErr != nil {
+			continue
+		}
+		content, readErr := readLimited(file)
+		_ = file.Close()
 		if readErr != nil {
 			continue
 		}
-		if inspectImage(content).format == "unknown" {
+		if _, err := completeImage(content); err != nil {
 			continue
 		}
-		found = append(found, candidate{filepath.Join(root, entry.Name()), info.ModTime()})
+		found = append(found, candidate{path, info.ModTime()})
 	}
 	if len(found) > n {
 		return errors.New("匹配到的本次图片超过请求数量，无法安全确认结果；未选择任意最近图片。")

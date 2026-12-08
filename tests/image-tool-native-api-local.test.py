@@ -19,7 +19,7 @@ import unittest
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-PROGRAM = ROOT / 'docs/public/install/myautoapi-imagines-tool/current/myautoapi-imagines-tool-linux-amd64'
+PROGRAM = ROOT / 'docs/public/install/myautoapi-imagines-tool/releases/v0.9.7-upstream-af1c363/myautoapi-imagines-tool-v0.9.7-linux-amd64'
 API_URL = b'https://api.myautoapi.com'
 GPT = 'gpt-image-2.6-flare'
 BANANA = 'nano-banana-2'

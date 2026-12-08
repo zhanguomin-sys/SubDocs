@@ -4,13 +4,13 @@ title: Windows 接入助手
 
 # Windows 接入助手
 
-MyAutoAPI 中转快速接入助手适用于 Windows x64。可以连接 Codex、Claude 桌面版和 Claude Code，以及在助手内为 Codex 安装绘图模型和导入国产模型。
+MyAutoAPI 接入助手适用于 Windows x64。可以连接 Codex、Claude 桌面版和 Claude Code，以及在助手内为 Codex 安装绘图模型和导入国产模型。
 
 助手窗口宽 720 像素，高度随内容调整。绘图模型、国产模型和简体中文操作均在居中弹窗中进行。
 
-<p><a href="/download/quick-connect/myautoapi-quick-connect-1.2.25-windows-x64.exe" download>下载 Windows 接入助手 V1.2.25（x64）</a> · <a href="/download/myautoapi-quick-connect-windows-x64.json">查看版本及 SHA-256</a></p>
+<p><a href="/download/quick-connect/myautoapi-quick-connect-1.2.34-windows-x64.exe" download="MyAutoAPI 接入助手v1.2.34.exe">下载 Windows 接入助手 V1.2.34（x64）</a> · <a href="/download/myautoapi-quick-connect-windows-x64.json">查看版本及 SHA-256</a></p>
 
-这是免安装程序，需要 Windows 上的 Microsoft Edge WebView2。当前文件未签名；如果你的设备禁止运行未签名软件，可以继续 [用 CC Switch 图形化接入](/codex-cc-switch)。
+这是免安装程序，适用于 Windows 10 及更新版本，需要 Microsoft Edge WebView2。如果设备禁止运行未签名软件，可以使用 [CC Switch 图形化接入](/codex-cc-switch)。
 
 ## Codex 和 Claude
 

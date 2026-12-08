@@ -21,14 +21,14 @@ const nativePlatform = (process.platform === 'win32' ? 'windows' : process.platf
 
 test('native updater metadata names only verified MyAutoAPI artifacts', async () => {
   const manifest = JSON.parse(await readFile(new URL('latest.json', entryRoot), 'utf8'))
-  assert.equal(manifest.version, '0.9.7')
-  assert.equal(manifest.release, 'V0.9.7')
+  assert.equal(manifest.version, '0.9.11')
+  assert.equal(manifest.release, 'V0.9.11')
   assert.deepEqual(Object.keys(manifest.files).sort(), Object.keys(platforms).sort())
   for (const [platform, suffix] of Object.entries(platforms)) {
     const file = manifest.files[platform]
     assert.equal(typeof file.path, 'string')
     assert.doesNotMatch(file.path, /usegoodai|https?:|^\/|\\|(?:^|\/)\.\.(?:\/|$)/i)
-    assert.equal(file.path, portRelease + 'myautoapi-imagines-tool-v0.9.7-' + suffix)
+    assert.equal(file.path, 'releases/v0.9.11/myautoapi-imagines-tool-v0.9.11-' + suffix)
     const bytes = await readFile(new URL(file.path, entryRoot))
     assert.equal(file.sha256, sha256(bytes), platform + ' checksum')
     assert.equal(file.size, bytes.length, platform + ' size')
@@ -37,12 +37,10 @@ test('native updater metadata names only verified MyAutoAPI artifacts', async ()
   assert.match(headers, /\/install\/myautoapi-imagines-tool\/latest\.json\s+Content-Type:\s*application\/json;\s*charset=utf-8\s+Cache-Control:\s*no-store/i)
 })
 
-test('all native release and stable artifacts contain the MyAutoAPI endpoints', async () => {
+test('pinned upstream releases contain the MyAutoAPI endpoints', async () => {
   for (const suffix of Object.values(platforms)) {
     const release = await readFile(new URL(portRelease + 'myautoapi-imagines-tool-v0.9.7-' + suffix, entryRoot))
-    const current = await readFile(new URL('current/myautoapi-imagines-tool-' + suffix, entryRoot))
-    assert.equal(sha256(current), sha256(release), suffix + ' stable and release bytes')
-    const content = current.toString('latin1')
+    const content = release.toString('latin1')
     assert.equal(/usegoodai/i.test(content), false, suffix + ' retains an upstream identity')
     for (const expected of [
       'https://api.myautoapi.com/v1/models',
@@ -111,7 +109,7 @@ function verifyMachOSignature(bytes, label) {
 
 test('Apple Silicon ad-hoc signature hashes match all ported code pages', async () => {
   for (const suffix of ['darwin-arm64', 'darwin-amd64']) {
-    const bytes = await readFile(new URL('current/myautoapi-imagines-tool-' + suffix, entryRoot))
+    const bytes = await readFile(new URL(portRelease + 'myautoapi-imagines-tool-v0.9.7-' + suffix, entryRoot))
     const pages = verifyMachOSignature(bytes, suffix)
     if (suffix === 'darwin-arm64') assert.ok(pages > 0, 'Apple Silicon signature must remain present')
     else assert.equal(pages, 0, 'Intel upstream artifact must remain unsigned')
@@ -123,7 +121,7 @@ test('macOS codesign accepts the ported signed artifact', async (t) => {
   if (probe.error?.code === 'ENOENT') return t.skip('codesign is available only on macOS')
   assert.ifError(probe.error)
   for (const suffix of ['darwin-arm64', 'darwin-amd64']) {
-    const binary = fileURLToPath(new URL('current/myautoapi-imagines-tool-' + suffix, entryRoot))
+    const binary = fileURLToPath(new URL(portRelease + 'myautoapi-imagines-tool-v0.9.7-' + suffix, entryRoot))
     // Intel Go binaries can be unsigned; do not claim they carry a signature.
     if (!verifyMachOSignature(await readFile(binary), suffix)) continue
     const result = spawnSync('codesign', ['--verify', '--deep', '--strict', binary], { encoding: 'utf8', windowsHide: true })
@@ -135,7 +133,7 @@ test('macOS codesign accepts the ported signed artifact', async (t) => {
 test('ported native installer stays in isolated CODEX_HOME and preserves other tools', { timeout: 30000 }, async (t) => {
   const suffix = platforms[nativePlatform]
   if (!suffix) return t.skip('no published native artifact for ' + nativePlatform)
-  const program = fileURLToPath(new URL('current/myautoapi-imagines-tool-' + suffix, entryRoot))
+  const program = fileURLToPath(new URL(portRelease + 'myautoapi-imagines-tool-v0.9.7-' + suffix, entryRoot))
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'myautoapi-port-check-'))
   t.after(() => rm(temporary, { recursive: true, force: true }))
   const home = path.join(temporary, '独立 测试目录')

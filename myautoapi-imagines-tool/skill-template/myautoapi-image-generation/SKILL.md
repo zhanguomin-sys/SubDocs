@@ -11,29 +11,27 @@ description: "Use when a user asks to generate, draw, make, regenerate, compare,
 
 - 只调用 `$CODEX_HOME/tools/myautoapi-imagines-tool/` 下已安装的原生工具；未设置 `CODEX_HOME` 时使用 `~/.codex/tools/myautoapi-imagines-tool/`。
 - API Key 由工具从 `$CODEX_HOME/tools/myautoapi-imagines-tool/api-key` 读取。绝不打开、读取、列出、复制、打印、传递或扫描 `auth.json`，也不把 Key 放进命令、提示词或回答。
-- 除“低频模型探测”一节规定的单次 `GET /v1/models` 外，不自行发送 `curl`、SDK 或其它 HTTP 请求。GPT Image、Adobe 和 Grok 由工具使用 `https://api.myautoapi.com/v1/images/generations` 与 `https://api.myautoapi.com/v1/images/edits`；Nano Banana 由工具使用 `https://api.myautoapi.com/v1/responses`，不手动换接口。
-- 当前可调用模型是 `gpt-image-2.6-flare`、`gpt-image-2.6-sunburst`、`gpt-image-2.5-flare`、`gpt-image-2.5-sunburst`、`gpt-image-2`、`gpt-image-1k-th`、`gpt-image-2-adobe`、`grok-imagine-image`、`nano-banana-2` 和 `nano-banana-pro`。工具按响应中的真实图片格式保存最终结果。
+- 除“低频模型探测”一节规定的单次 `GET /v1/models` 外，不自行发送 `curl`、SDK 或其它 HTTP 请求。GPT Image 和 Grok 由工具使用 `https://api.myautoapi.com/v1/images/generations` 与 `https://api.myautoapi.com/v1/images/edits`；Nano Banana 由工具使用 `https://api.myautoapi.com/v1/responses`，不手动换接口。
+- 当前可调用模型是 `gpt-image-2.6-flare`、`gpt-image-2.6-sunburst`、`gpt-image-2.5-flare`、`gpt-image-2.5-sunburst`、`grok-imagine-image`、`grok-imagine-image-2.0`、`nano-banana-2`、`nano-banana-2.1` 和 `nano-banana-pro`。工具按响应中的真实图片格式保存最终结果。
 - 生图任务本身不安装、更新、删除或替换工具和 Skill。用户明确要求更新或修复时按“更新与修复的区分”一节处理，两者不可互相代替。
 
 ## 模型选择
 
-| 模型 | 已验证能力 | 默认参数 |
+| 模型 | 支持的操作 | 默认参数 |
 | --- | --- | --- |
 | `gpt-image-2.6-flare` | 文生图、参考图、修图、多图 | `2048x2048`、`high`；普通任务默认 |
 | `gpt-image-2.6-sunburst` | 文生图、参考图、修图、多图 | `2048x2048`、`high`；高质量与精细编辑 |
 | `gpt-image-2.5-flare`、`gpt-image-2.5-sunburst` | 文生图、参考图、修图、多图；明确指定时使用 | `2048x2048`、`high`；仅静态图 |
-| `gpt-image-2` | 文生图、参考图、修图、多图 | `1024x1024`、`high` |
-| `gpt-image-1k-th` | 文生图、参考图、修图、多图 | `1024x1024`、`high`（也支持 `low`） |
-| `gpt-image-2-adobe` | 文生图、多图 | `1024x1536`、`1536x2304`、`2304x3456`、`low` |
 | `grok-imagine-image` | 文生图、参考图、修图、多图 | `1k`、`1:1`；可选 `2k` 和常用横竖比例 |
-| `nano-banana-2` | 文生图、参考图、修图、多图 | `1k`、`1:1`；可选 `512`、`2k`、`4k` 和多种比例 |
+| `grok-imagine-image-2.0` | 文生图、参考图、修图、多图 | `1k`、`1:1`；可选 2k、4k 和常用横竖比例 |
+| `nano-banana-2`、`nano-banana-2.1` | 文生图、参考图、修图、多图 | `1k`、`1:1`；可选 `512`、`2k`、`4k` 和多种比例 |
 | `nano-banana-pro` | 文生图、参考图、修图、多图 | `1k`、`1:1`；上游目前实测输出固定为 `1024x1024`，不承诺请求的 2K/4K 生效 |
 
 - 模型选择顺序固定为：用户明确指定模型时使用该模型；未指定模型且明确要求高清、高质量、精细细节、精修、严格保留原图或重要成品时使用 `gpt-image-2.6-sunburst`；其余未指定模型的任务默认使用 `gpt-image-2.6-flare`。
 - 快速生成、普通生图、普通参考图、普通修图和批量生成都属于 Flare 的默认范围；“批量生成”不会覆盖同一句要求中的高清、精修或重要成品条件。
 - 用户问有哪些模型时，直接给出上表。可以询问是否需要用同一个提示词分别生成，但只有用户明确同意后才并发调用这些模型；展示前标出准确模型名，不自动评价或排名。
-- 用户明确指定的模型不静默替换。`gpt-image-1k-th` 固定 `1024x1024`，质量使用 `low` 或 `high`；所有模型的多图都由工具内部拆成独立单张请求，并发上限为 3。`gpt-image-2-adobe` 使用上表中的尺寸和 `low`。
-- 参考图和修图可以使用 `gpt-image-2.6-flare`、`gpt-image-2.6-sunburst`、`gpt-image-2.5-flare`、`gpt-image-2.5-sunburst`、`gpt-image-2`、`gpt-image-1k-th`、`grok-imagine-image`、`nano-banana-2` 或 `nano-banana-pro`。Adobe 用于文生图和多图。
+- 用户明确指定的模型不静默替换。多图由工具拆成独立的单张请求，并发上限为 3。
+- Grok Imagine 2.0 和 Nano Banana 2.1 已通过 MyAutoAPI 的文生图及单张参考图编辑实测。该次文生图请求使用 1k、1:1。
 
 ## GIF 动图
 
@@ -75,7 +73,7 @@ description: "Use when a user asks to generate, draw, make, regenerate, compare,
 - 用户没有指定尺寸或质量时，使用所选模型表中的默认参数。
 - 工具按接口返回的真实图片格式保存，不向用户追加格式选择。
 
-下面的像素尺寸建议适用于两个 2.6、两个 2.5 模型和 `gpt-image-2`。两个 2.6 和两个 2.5 静态图模型默认使用 2K，`gpt-image-2` 继续默认使用 1K；`gpt-image-1k-th` 和 Adobe 使用“模型选择”中的固定值，Grok Imagine 和 Nano Banana 使用后面的分辨率和比例表。
+下表适用于 GPT Image 2.6 与 2.5。两组静态图模型默认使用 2K，使用 --size 传具体像素值。Grok Imagine 和 Nano Banana 使用下文的分辨率和比例参数。
 
 | 用户要求 | `--size` 建议值 |
 | --- | --- |
@@ -112,7 +110,7 @@ Grok Imagine 使用 `--resolution` 和 `--aspect-ratio`，不使用 `--size`：
 | 横图 | `--aspect-ratio 16:9`、`4:3` 或 `3:2` |
 | 竖图 | `--aspect-ratio 9:16`、`3:4` 或 `2:3` |
 
-Grok Imagine 的质量可以使用 `--quality low`、`--quality medium` 或 `--quality high`；用户没有指定时不传质量参数。参考图和修图直接使用原图规格，只传原图和修改要求。
+Grok Imagine 2.0 还接受 4k。Grok Imagine 的质量可以使用 `--quality low`、`--quality medium` 或 `--quality high`；用户没有指定时不传质量参数。参考图和修图直接使用原图规格，只传原图和修改要求。
 
 Grok Imagine 和 Nano Banana Pro 的分辨率、比例是请求参数；上游当前实测结果不能保证按请求规格输出（Pro 固定为 `1024x1024`），以返回文件实际尺寸为准。不要承诺工具会补图或放大。
 
@@ -120,14 +118,14 @@ Nano Banana 使用 `--resolution` 和 `--aspect-ratio`，不使用 `--size` 或 
 
 | 用户要求 | 参数 |
 | --- | --- |
-| 512 图（仅 `nano-banana-2`） | `--resolution 512` |
+| 512 图（仅 `nano-banana-2`、`nano-banana-2.1`） | `--resolution 512` |
 | 1K、2K、4K | `--resolution 1k`、`--resolution 2k`、`--resolution 4k` |
 | 方图 | `--aspect-ratio 1:1` |
 | 常用横图 | `--aspect-ratio 16:9`、`4:3`、`3:2`、`5:4` 或 `21:9` |
 | 常用竖图 | `--aspect-ratio 9:16`、`3:4`、`2:3`、`4:5` 或 `9:21` |
 | 超长图 | `--aspect-ratio 1:4`、`4:1`、`1:8` 或 `8:1` |
 
-Nano Banana 的参考图和修图使用重复的 `--image` 说明人物、物体、风格、构图或修改目标。本轮真实上游已验证 PNG、JPEG、WebP 各 1 张参考图，以及 2 张和 4 张不同参考图；14 张尚未形成远端支持结论。输出规格仍由 `--resolution` 和 `--aspect-ratio` 决定。
+Nano Banana 2.1 使用与 Nano Banana 2 相同的分辨率、比例和参考图参数。Nano Banana 的参考图和修图使用重复的 `--image` 说明人物、物体、风格、构图或修改目标。本轮真实上游已验证 PNG、JPEG、WebP 各 1 张参考图，以及 2 张和 4 张不同参考图。参考图数量验证来自 Nano Banana 2，Nano Banana 2.1 本次实测使用单张参考图。输出规格仍由 `--resolution` 和 `--aspect-ratio` 决定。
 
 ## 输出位置和文件名
 
@@ -137,7 +135,6 @@ Nano Banana 的参考图和修图使用重复的 `--image` 说明人物、物体
 - 用户没有指定文件名时，根据画面主体给出简短、准确的中文名；不要使用时间戳、模型名或泛化的 `result`。
 - 工具只在 `images` 下保存最终图片，不创建图片专属子目录。单图重名时自动追加数字；多图使用 `名称-1`、`名称-2`、`名称-3`，均不覆盖旧图。
 - 修改图片始终另存为新图片，不覆盖输入图片。
-- 桌面 `images` 或输入图片读取权限超出当前沙箱时，与联网许可放在同一次工具调用中申请；用户不批准时停止，不改写到 `$CODEX_HOME`。
 
 直接根据当前会话选择输出目录，不预检、创建或列出目录：
 
@@ -146,126 +143,27 @@ Nano Banana 的参考图和修图使用重复的 `--image` 说明人物、物体
 | 已打开项目或工作区 | `output_dir="$PWD/images"` | `$OutputDir = Join-Path $PWD.Path "images"` |
 | 没有打开项目或工作区 | `output_dir="$HOME/Desktop/images"` | `$OutputDir = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::Desktop)) "images"` |
 
-## 已安装路径与放行规则
-
-安装器会把下面的占位替换为本机工具的绝对路径，并写入 `rules/myautoapi-imagines-tool.rules`。只运行这个绝对路径，不临时拼接路径或改用 shell 包装；不要改成 `bash -lc`、`powershell -Command` 或 `Start-Process`。完全退出 Codex 再重新打开，以便加载新规则。宿主不支持放行规则或规则尚未生效时按下文申请最小许可。
-
-Windows 的审批边界必须保持清晰：提交给宿主执行的生图步骤只能是一条以已安装程序绝对路径开头的原生程序调用。提示词文件的 here-string、UTF-8 写入和 `finally` 清理由宿主分开的文件操作完成，不能把变量赋值、`WriteAllText`、`try/finally`、`Remove-Item` 和生图调用拼成一条 PowerShell 脚本提交；也不能使用 `& $ToolPath` 这种变量路径调用。若宿主无法把文件准备和原生程序调用拆开，只为文件准备步骤申请最小权限，不要放行整个 PowerShell。
-
 ## 调用流程
 
-1. 调用前用中文告诉用户本次使用的准确模型名，以及是生成、参考还是修改；多图时同时说明数量。
-2. 不要先在无网络权限的沙箱中试跑。当前权限不允许工具联网或读取输入图片时，为已安装原生工具的 `generate` 或 `edit` 子命令申请可复用的最小许可；许可范围不能扩大到整个 PowerShell、Bash 或其它命令，不要求用户开启“完全访问”，也不修改 `config.toml`。宿主只提供单次批准时申请单次；用户拒绝时停止。
-3. 单模型普通任务只运行一次工具并提交一个前台调用。用户明确要求两个或更多不同模型分别生成时，为每个模型构造一个独立工具命令，并使用宿主的并发工具调用能力，在同一批并发工具调用中同时提交；三个模型就是一次提交三个工具调用，不能先等第一个完成再提交第二个。每个模型只运行一次。每个命令都是可等待、可收集 stdout 的独立前台调用，不能因为“每个模型需要独立前台调用”而改成顺序执行。禁止用 shell 后台符号、PowerShell `Start-Job`、脱离会话任务或进程轮询模拟并发。不要搜索工具或 Skill，不要预检输出目录。
-4. 单模型调用仍在运行时继续等待同一个调用完成；多模型并发时继续等待这一批调用全部完成。保存模型、工具调用和 stdout 结果的对应关系，不使用其它命令检查进程。任一调用未退出时不得结束当前轮次，不得把“正在运行”当成最终结果，也不得声称图片稍后会自动显示。
-5. Windows PowerShell 先用单引号 here-string 保存完整描述，将变量写入 UTF-8 临时文件，再把文件路径作为 `--prompt-file` 的独立参数；在 `finally` 中删除临时文件；不要把提示词拼进双引号命令文本。
+1. 先用中文说明本次使用的模型、操作和数量。按模型记录模型 ID、输出目录、输出名称、数量和开始时间。同一目录内并发时使用不同的输出名称，以便恢复结果。
+2. 每个模型提交一次前台原生命令。使用安装器写入的原生工具前缀规则和程序绝对路径。多模型用宿主并发调用。同一模型的多张结果由工具按并发上限 3 分批处理。
+3. Windows 下，短而单行的提示词直接用 `--prompt` 包在英文单引号内，提示词内的英文单引号写成两个。长或多行提示词单独写入 UTF-8 临时文件，用 `--prompt-file` 传入绝对路径，命令结束后单独清理。输出目录、文件名和输入图路径也直接传值。
+4. 工具把真实阶段和等待状态写到 stderr。Code Mode 等待同一会话退出，按模型保存每次收到的输出，转发新进度，最后显式转发退出码和结果 JSON。宿主提供合并输出时，将最后一行结果 JSON 与以 `[生图` 开头的进度行分别处理。
+5. 生图和修图共享一次调用的 10 分钟网络等待预算。发出请求前，工具检查输出目录是否可写。每张结果通过完整性校验后立即保存，并报告已保存数量。到达预算时，取消在途请求和下载，跳过尚未提交的子请求。
 
-下面 GPT Image 示例中的 `model`、`size`、`quality` 和 PowerShell 对应变量，必须先按“模型选择”和“参数”确定；示例只引用已经选定的值，不重新写死模型。
-
-macOS 文生图或多图：
-
-```bash
-{{MYAUTOAPI_IMAGE_TOOL_BASH}} generate \
-  --model "$model" \
-  --prompt "用户给出的完整图片描述" \
-  --n 1 \
-  --size "$size" \
-  --quality "$quality" \
-  --output-name "准确的图片名称" \
-  --output-dir "$output_dir"
-```
-
-macOS 参考图或修改图：
-
-```bash
-{{MYAUTOAPI_IMAGE_TOOL_BASH}} edit \
-  --model "$model" \
-  --image "/输入图片路径.png" \
-  --prompt "用户给出的完整图片要求" \
-  --size "$size" \
-  --quality "$quality" \
-  --output-name "准确的图片名称" \
-  --output-dir "$output_dir"
-```
-
-macOS Grok Imagine 文生图或多图：
-
-```bash
-{{MYAUTOAPI_IMAGE_TOOL_BASH}} generate \
-  --model grok-imagine-image \
-  --prompt "用户给出的完整图片描述" \
-  --n 1 \
-  --resolution 2k \
-  --aspect-ratio 16:9 \
-  --quality high \
-  --output-name "准确的图片名称" \
-  --output-dir "$output_dir"
-```
-
-macOS Nano Banana 文生图、多图、参考图或修图：
-
-```bash
-{{MYAUTOAPI_IMAGE_TOOL_BASH}} generate \
-  --model nano-banana-2 \
-  --prompt "用户给出的完整图片描述" \
-  --n 1 \
-  --resolution 2k \
-  --aspect-ratio 16:9 \
-  --output-name "准确的图片名称" \
-  --output-dir "$output_dir"
-```
-
-用户提供参考图或要求修改图片时，把 `generate` 改为 `edit`，并加入一个或多个 `--image "/输入图片路径.png"`。
-
-### Linux 或 macOS Code Mode 结果转发
-
-Linux 或 macOS Code Mode 把上述 Bash 命令放进嵌套 `exec_command()` 时，调用前为每个命令分别保存 `output_dir`、`output_name`、请求数量 `n`、模型 ID 和调用开始时间。嵌套命令的返回对象不会自动进入外层结果，必须显式转发；不同模型并发时分别保存，不能合并或覆盖：
-
-```javascript
-// @exec: {"yield_time_ms": 120000, "max_output_tokens": 4000}
-const startedAt = Date.now();
-let result = await tools.exec_command({ cmd, workdir, yield_time_ms: 5000 });
-let output = result.output ?? "";
-let nextStatusAt = startedAt + 30000;
-while (result.session_id) {
-  result = await tools.write_stdin({
-    session_id: result.session_id,
-    chars: "",
-    yield_time_ms: 5000,
-  });
-  output += result.output ?? "";
-  if (result.session_id && Date.now() >= nextStatusAt) {
-    notify("图片仍在生成，继续等待同一个调用。");
-    nextStatusAt = Date.now() + 30000;
-  }
-}
-text(JSON.stringify({
-  exit_code: result.exit_code ?? null,
-  output,
-  session_id: null,
-}));
-```
-
-首行 `@exec` 把外层 Code Mode 调用的最长等待时间设为 120 秒；进程提前退出时仍立即返回。外层仍返回 `Script running with cell ID ...` 时，立即对同一个 `cell_id` 调用 `functions.wait`，并继续使用 `yield_time_ms: 120000`，直到外层脚本完成，不等待用户再次发消息。
-
-内层 `yield_time_ms: 5000` 也是每次最长等待时间，不是固定睡眠；进程退出时会立即返回。返回 `session_id` 说明命令仍在运行，必须每 5 秒收取同一个 `session_id` 并累积每次返回的 `output`，不等待用户再次发消息或催促；每累计 30 秒仍未退出时，用 Code Mode 的 `notify(...)` 发出中文状态，再继续收取。命令完成后只用一次 `text(...)` 显式转发最终退出码和完整输出。宿主实际返回独立 stderr 字段时一并转发；没有该字段时不得虚构。Windows PowerShell 保持前述直接前台调用，不使用本节的 Code Mode 兜底。
-
-Windows PowerShell：先在独立的文件操作中用单引号 here-string 写入 UTF-8 提示词文件，并记录 `$PromptFile`、`$OutputDir`、模型和参数。提交给宿主审批的只能是下面这一条原生程序调用；不要把文件准备脚本和它放在同一个命令字符串中：
+Windows PowerShell 示例，按本次要求替换模型和参数：
 
 ```powershell
-& {{MYAUTOAPI_IMAGE_TOOL_POWERSHELL}} generate `
-    --model $Model `
-    --prompt-file $PromptFile `
-    --n 1 `
-    --size $Size `
-    --quality $Quality `
-    --output-name "准确的图片名称" `
-    --output-dir "$OutputDir"
+& {{MYAUTOAPI_IMAGE_TOOL_POWERSHELL}} generate --model 'gpt-image-2.6-sunburst' --prompt '用户的完整要求' --size '2048x2048' --quality 'high' --output-dir 'C:\项目\images' --output-name '图片名称'
 ```
 
-生成结束后，在独立的清理操作中执行 `Remove-Item -LiteralPath $PromptFile -Force`。参考图或修改图时，提交的原生调用开头保持 `& {{MYAUTOAPI_IMAGE_TOOL_POWERSHELL}} edit`，并在 `--prompt-file` 前加入一个或多个独立的 `--image "$InputImage"` 参数。Windows 调用 Grok Imagine 或 Nano Banana 时使用对应模型名，并用独立的 `--resolution` 和 `--aspect-ratio` 参数代替 `--size`；Nano Banana 不传 `--quality`。
+修图用 `edit`，按顺序重复 `--image`。Grok 文生图使用分辨率和比例，Grok 修图只传原图和要求。Nano Banana 文生图与修图使用分辨率和比例。
 
-工具是独立程序，不安装或调用 Python、Node 或其它运行环境。宿主为加载本 `SKILL.md` 进行的一次读取属于 Skill 加载；加载后不要再次搜索或读取 Skill。生图调用不要使用 `Get-ChildItem`、`Get-Content`、`Get-Process`、`Test-Path` 或 `mkdir` 做调用前检查或运行中轮询；模型探测只调用上文的原生 `models` 子命令。
+Linux 或 macOS 示例：
+
+```bash
+{{MYAUTOAPI_IMAGE_TOOL_BASH}} generate --model 'gpt-image-2.6-sunburst' --prompt '用户的完整要求' --size '2048x2048' --quality 'high' --output-dir '/项目/images' --output-name '图片名称'
+```
 
 ## 结果处理
 
@@ -275,14 +173,16 @@ Windows PowerShell：先在独立的文件操作中用单引号 here-string 写�
 - 同一模型有多张图时写明 `模型：<准确模型 ID>` 和 `第 i/output_count 张`。多模型任务必须沿用调用阶段保存的模型与 stdout 对应关系，不能根据文件名或完成顺序猜模型。
 - `output_count` 小于 `requested_count` 时，展示全部成功图片，只补充一句 `已生成 x/N 张。`，不展开上游数据异常。一个模型完全失败时仍展示其它成功模型的全部图片，不自动重试或换模型。
 - 最终回复必须再次使用绝对路径 Markdown 图片语法嵌入 stdout 返回的全部成功图片。最终回复中的嵌入数量与 `output_count` 一致后才能报告完成。
-- 只有 Linux 或 macOS Code Mode 中嵌套命令已经结束、外层却没有取得可解析的成功或失败 JSON 时，才允许对本次已知的 `output_dir` 做一次只读恢复核查。不得重新生图、更新或重装工具，也不得检查其它目录。
-- 恢复核查只接受该目录顶层的 PNG、JPEG、WebP 或 GIF 普通文件，同时满足：修改时间不早于本次调用开始时间，文件名符合工具清洗后的本次 `output_name` 原名、工具追加的重名数字后缀，或多图的 `名称-1`、`名称-2` 等编号形式。不能只按“最近 N 张”选择文件；旧图、名称不符和调用前已有的文件全部排除。
-- 恢复结果为 1 到 `n` 张时，按修改时间和文件名稳定排序，直接使用绝对路径 Markdown 图片语法逐张展示，并说明“工具结果已从本次输出目录恢复；Code Mode 未返回命令结果”。少于 `n` 时只补充“已生成 x/n 张”；多于 `n` 时归属不明确，不选择其中最近的图片冒充本次结果。
-- 多模型并发时分别按各自记录恢复。多个调用使用相同目录和相同文件名前缀、且 stdout 同时丢失时，不根据完成时间猜模型；只能说明图片属于本批但具体模型归属无法确认。无法确认属于本批时不展示。
-- 没有匹配文件时，只能说明“没有取得命令结果，输出目录也没有发现本次新图片”，不得据此归因于中转站、macOS 权限或工具保存失败。目录读取被沙箱拒绝时只申请一次该目录的最小只读权限；用户拒绝后停止核查。
-- 已取得明确的非零退出码或 `ok` 为 false 的错误 JSON 时，以 `error` 字段的简短提示为准，不进入目录恢复。只有用户要求修复时才使用 `diagnostic` 字段定位问题。
-- 请求完全失败时提示用户到后台查看是否有生成记录，或让 AI 修复生图工具；不换模型、不伪造图片、不自动重复付费请求。
-- 调用前提示、等待状态、成功结果和失败说明全部使用中文，不输出英文进度说明。
+- Windows、Linux 和 macOS 的调用已结束，但宿主没有返回可解析的最终 JSON 时，使用原生 `recover` 只读核对本次输出目录一次。传入原调用的目录、输出名称、Unix 毫秒开始时间和请求数量。已有明确错误 JSON 时按其字段处理。
+- `recover` 按文件名、文件完整性、开始时间和数量核对候选。同一目录有同名并发任务时，结合调用记录核实归属。超过请求数量或归属仍不明确时，报告无法确认。
+- 部分结果保存失败时，先展示已保存的图片，再说明 `save_failed_count` 对应的数量和 `save_error`。GIF 警告按 `warnings` 报告。
+- 失败结果优先转述 `error`。`stage` 表示出错环节，`request_sent` 为 true 代表已写入中转站请求或收到响应，为 false 代表未进入发送，为 null 代表无法确认。已发出或无法确认时先核对后台记录，避免重复付费。
+
+Windows 恢复示例，把时间和其他参数换成本次调用实际记录：
+
+```powershell
+& {{MYAUTOAPI_IMAGE_TOOL_POWERSHELL}} recover --output-dir 'C:\项目\images' --output-name '图片名称' --since '1796659200000' --n '1'
+```
 
 ## 更新与修复的区分
 
@@ -299,7 +199,7 @@ Windows PowerShell：先在独立的文件操作中用单引号 here-string 写�
    - 工具打印了 `ok` 为 false 的 JSON 或非零退出：普通生成只显示 `error`；修复任务读取宿主已经返回的 `diagnostic`，据此定位读取 Key、请求接口、下载图片或保存图片环节。
    - 工具无输出且非零退出：多为程序无法执行，检查工具文件是否存在、在 macOS 或 Linux 上是否有可执行属性、架构是否匹配当前机器。
    - 工具打印了 `output_file` 或 `output_files` 而对话没有图片：故障在绝对路径 Markdown 嵌入或宿主回传，不是生成失败；核对最终回复是否直接嵌入了 stdout 返回的全部路径。
-   - Linux 或 macOS Code Mode 外层没有 JSON，但本次已知输出目录存在符合时间、名称和数量条件的新图片：按嵌套命令结果未转发处理，恢复并展示图片，不把工具说成静默退出。
+   - 调用结束后宿主没有 JSON，但本次已知输出目录存在符合时间、名称和数量条件的新图片：按嵌套命令结果未转发处理，恢复并展示图片，不把工具说成静默退出。
    - 外层没有 JSON且恢复核查也没有匹配文件：证据不足，报告缺失的调用通道和核查结果，不猜测保存失败。
 3. 只针对定位到的环节做最小验证，不做无关检查：保存失败就验证输出目录能否创建和写入；Key 环节失败就确认 `api-key` 是否存在且非空（不打印内容）；接口失败就按返回的 HTTP 状态判断是凭据问题还是服务端问题。
 4. 向用户完整展示定位结果：说明失败发生在哪一层、依据是哪条输出、是否可在本机修复。脱敏错误原文要给出，不要改写成猜测。

@@ -31,9 +31,18 @@ func writeObject(iconPath, objectPath string) error {
 	}
 
 	var resources winres.ResourceSet
-	// Wails loads resource 3 for the title bar. Its window class loads
-	// IDI_APPLICATION (32512) for the large icon used by Windows.
-	for _, id := range []winres.ID{3, 32512} {
+	// WebView2 relies on an accurate Windows version from version APIs. Without
+	// a supportedOS declaration, Windows reports the legacy 8.1 version to this
+	// process, which can prevent the embedded browser from initializing on some
+	// machines unless the user enables a compatibility shim.
+	resources.SetManifest(winres.AppManifest{
+		Compatibility: winres.Win10AndAbove,
+		DPIAwareness:  winres.DPIPerMonitorV2,
+		LongPathAware: true,
+	})
+	// Wails loads resource 3 for the title bar. Windows uses resource 1 as the
+	// executable's default shell icon and resource 32512 for IDI_APPLICATION.
+	for _, id := range []winres.ID{1, 3, 32512} {
 		if err := resources.SetIcon(id, icon); err != nil {
 			return err
 		}

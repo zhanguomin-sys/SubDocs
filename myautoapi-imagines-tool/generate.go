@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
@@ -23,27 +24,25 @@ import (
 )
 
 const (
-	apiURL                     = "https://api.myautoapi.com/v1/images/generations"
-	apiEditURL                 = "https://api.myautoapi.com/v1/images/edits"
-	apiResponsesURL            = "https://api.myautoapi.com/v1/responses"
-	modelName                  = "gpt-image-2"
-	flareModelName             = "gpt-image-2.6-flare"
-	sunburstModelName          = "gpt-image-2.6-sunburst"
-	legacyFlareModelName       = "gpt-image-2.5-flare"
-	legacySunburstModelName    = "gpt-image-2.5-sunburst"
-	defaultModelName           = flareModelName
-	thModelName                = "gpt-image-1k-th"
-	adobeModelName             = "gpt-image-2-adobe"
-	grokModelName              = "grok-imagine-image"
-	banana2ModelName           = "nano-banana-2"
-	bananaProModelName         = "nano-banana-pro"
-	defaultSize                = "1024x1024"
-	defaultQuality             = "high"
-	gptImage25DefaultSize      = "2048x2048"
-	thDefaultSize              = "1024x1024"
-	thDefaultQuality           = "high"
-	adobeDefaultSize           = "1024x1536"
-	adobeDefaultQuality        = "low"
+	apiURL          = "https://api.myautoapi.com/v1/images/generations"
+	apiEditURL      = "https://api.myautoapi.com/v1/images/edits"
+	apiResponsesURL = "https://api.myautoapi.com/v1/responses"
+
+	flareModelName          = "gpt-image-2.6-flare"
+	sunburstModelName       = "gpt-image-2.6-sunburst"
+	legacyFlareModelName    = "gpt-image-2.5-flare"
+	legacySunburstModelName = "gpt-image-2.5-sunburst"
+	defaultModelName        = flareModelName
+
+	grokModelName      = "grok-imagine-image"
+	grok20ModelName    = "grok-imagine-image-2.0"
+	banana2ModelName   = "nano-banana-2"
+	banana21ModelName  = "nano-banana-2.1"
+	bananaProModelName = "nano-banana-pro"
+
+	defaultQuality        = "high"
+	gptImage25DefaultSize = "2048x2048"
+
 	grokDefaultRatio           = "1:1"
 	grokDefaultResolution      = "1k"
 	bananaDefaultRatio         = "1:1"
@@ -68,6 +67,7 @@ type httpDoer interface {
 }
 
 type generationOptions struct {
+	flow            *imageFlow
 	prompt          string
 	model           string
 	n               int
@@ -84,80 +84,64 @@ type generationOptions struct {
 }
 
 type imageModelSpec struct {
-	defaultSize         string
-	defaultQuality      string
-	supportedSizes      []string
+	defaultSize    string
+	defaultQuality string
+
 	supportedQuality    []string
 	supportedRatios     []string
 	supportedResolution []string
-	supportsEdit        bool
-	maxOutputs          int
+
+	maxOutputs int
 }
 
-var supportedImageModels = []string{flareModelName, sunburstModelName, legacyFlareModelName, legacySunburstModelName, modelName, thModelName, adobeModelName, grokModelName, banana2ModelName, bananaProModelName}
+var supportedImageModels = []string{flareModelName, sunburstModelName, legacyFlareModelName, legacySunburstModelName, grokModelName, grok20ModelName, banana2ModelName, banana21ModelName, bananaProModelName}
 
 var bananaAspectRatios = []string{"1:1", "3:2", "2:3", "3:4", "1:4", "4:1", "4:3", "4:5", "5:4", "1:8", "8:1", "9:16", "16:9", "21:9", "9:21"}
 
 var imageModelSpecs = map[string]imageModelSpec{
-	modelName: {
-		defaultSize:      defaultSize,
-		defaultQuality:   defaultQuality,
-		supportedQuality: []string{"low", "medium", "high", "auto"},
-		supportsEdit:     true,
-	},
 	flareModelName: {
 		defaultSize:      gptImage25DefaultSize,
 		defaultQuality:   defaultQuality,
 		supportedQuality: []string{"low", "medium", "high", "xhigh", "max", "auto"},
-		supportsEdit:     true,
 	},
 	sunburstModelName: {
 		defaultSize:      gptImage25DefaultSize,
 		defaultQuality:   defaultQuality,
 		supportedQuality: []string{"low", "medium", "high", "xhigh", "max", "auto"},
-		supportsEdit:     true,
 	},
 	legacyFlareModelName: {
 		defaultSize:      gptImage25DefaultSize,
 		defaultQuality:   defaultQuality,
 		supportedQuality: []string{"low", "medium", "high", "xhigh", "max", "auto"},
-		supportsEdit:     true,
 	},
 	legacySunburstModelName: {
 		defaultSize:      gptImage25DefaultSize,
 		defaultQuality:   defaultQuality,
 		supportedQuality: []string{"low", "medium", "high", "xhigh", "max", "auto"},
-		supportsEdit:     true,
-	},
-	thModelName: {
-		defaultSize:      thDefaultSize,
-		defaultQuality:   thDefaultQuality,
-		supportedSizes:   []string{thDefaultSize},
-		supportedQuality: []string{"low", "high"},
-		supportsEdit:     true,
-	},
-	adobeModelName: {
-		defaultSize:      adobeDefaultSize,
-		defaultQuality:   adobeDefaultQuality,
-		supportedSizes:   []string{adobeDefaultSize, "1536x2304", "2304x3456"},
-		supportedQuality: []string{adobeDefaultQuality},
 	},
 	grokModelName: {
 		supportedQuality:    []string{"low", "medium", "high"},
 		supportedRatios:     []string{"1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"},
 		supportedResolution: []string{"1k", "2k"},
-		supportsEdit:        true,
+		maxOutputs:          9,
+	},
+	grok20ModelName: {
+		supportedQuality:    []string{"low", "medium", "high"},
+		supportedRatios:     []string{"1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3"},
+		supportedResolution: []string{"1k", "2k", "4k"},
 		maxOutputs:          9,
 	},
 	banana2ModelName: {
 		supportedRatios:     bananaAspectRatios,
 		supportedResolution: []string{"512", "1k", "2k", "4k"},
-		supportsEdit:        true,
+	},
+	banana21ModelName: {
+		supportedRatios:     bananaAspectRatios,
+		supportedResolution: []string{"512", "1k", "2k", "4k"},
 	},
 	bananaProModelName: {
 		supportedRatios:     bananaAspectRatios,
 		supportedResolution: []string{"1k", "2k", "4k"},
-		supportsEdit:        true,
 	},
 }
 
@@ -181,30 +165,6 @@ type imageInfo struct {
 	format     string
 	extension  string
 	dimensions []int
-}
-
-func generate(arguments []string, stdout io.Writer) error {
-	options, err := parseGenerationOptions(arguments)
-	if err != nil {
-		return err
-	}
-	endpoint := apiURL
-	if isBananaModel(options.model) {
-		endpoint = apiResponsesURL
-	}
-	return runGeneration(options, stdout, newHTTPClient(), endpoint)
-}
-
-func edit(arguments []string, stdout io.Writer) error {
-	options, err := parseEditOptions(arguments)
-	if err != nil {
-		return err
-	}
-	endpoint := apiEditURL
-	if isBananaModel(options.model) {
-		endpoint = apiResponsesURL
-	}
-	return runEdit(options, stdout, newHTTPClient(), endpoint)
 }
 
 func newHTTPClient() *http.Client {
@@ -315,11 +275,11 @@ func parseImageOptions(command string, arguments []string, requireImages bool) (
 	} else if provided["frame-count"] || provided["frame-duration-ms"] {
 		return options, errors.New("帧数和每帧时长参数只用于 GIF。")
 	}
-	if options.model == grokModelName || isBananaModel(options.model) {
+	if isGrokModel(options.model) || isBananaModel(options.model) {
 		if provided["size"] {
 			return options, fmt.Errorf("模型 %s 使用 --aspect-ratio 和 --resolution 设置画面规格。", options.model)
 		}
-		if options.model == grokModelName {
+		if isGrokModel(options.model) {
 			if options.aspectRatio == "" {
 				options.aspectRatio = grokDefaultRatio
 			}
@@ -334,7 +294,7 @@ func parseImageOptions(command string, arguments []string, requireImages bool) (
 				options.resolution = bananaDefaultResolution
 			}
 		}
-		if requireImages && options.model == grokModelName && (provided["aspect-ratio"] || provided["resolution"] || provided["quality"]) {
+		if requireImages && isGrokModel(options.model) && (provided["aspect-ratio"] || provided["resolution"] || provided["quality"]) {
 			return options, errors.New("Grok Imagine 参考图和修图直接使用原图规格。")
 		}
 		if isBananaModel(options.model) && provided["quality"] {
@@ -358,9 +318,6 @@ func parseImageOptions(command string, arguments []string, requireImages bool) (
 	if options.n < 1 || options.n > maxOutputs {
 		return options, fmt.Errorf("模型 %s 的图片数量必须在 1 到 %d 之间。", options.model, maxOutputs)
 	}
-	if requireImages && !modelSpec.supportsEdit {
-		return options, fmt.Errorf("模型 %s 当前只支持文生图；参考图和修图请使用 %s。", options.model, defaultModelName)
-	}
 	if requireImages && len(options.images) == 0 {
 		return options, errors.New("edit 必须至少提供一张 --image。")
 	}
@@ -370,7 +327,7 @@ func parseImageOptions(command string, arguments []string, requireImages bool) (
 	if requireImages && isBananaModel(options.model) && len(options.images) > maxBananaInputImages {
 		return options, fmt.Errorf("Nano Banana 参考图最多支持 %d 张。", maxBananaInputImages)
 	}
-	if options.model == grokModelName {
+	if isGrokModel(options.model) {
 		if !containsString(modelSpec.supportedRatios, options.aspectRatio) {
 			return options, fmt.Errorf("Grok Imagine 支持的图片比例为：%s", strings.Join(modelSpec.supportedRatios, "、"))
 		}
@@ -390,9 +347,6 @@ func parseImageOptions(command string, arguments []string, requireImages bool) (
 	if options.quality != "" && !isSupportedQuality(options.quality) {
 		return options, errors.New("图片质量只支持 low、medium、high、xhigh、max 或 auto。")
 	}
-	if len(modelSpec.supportedSizes) > 0 && !containsString(modelSpec.supportedSizes, options.size) {
-		return options, fmt.Errorf("模型 %s 当前已验证尺寸只有：%s", options.model, strings.Join(modelSpec.supportedSizes, "、"))
-	}
 	if options.quality != "" && len(modelSpec.supportedQuality) > 0 && !containsString(modelSpec.supportedQuality, options.quality) {
 		return options, fmt.Errorf("模型 %s 当前已验证质量只有：%s", options.model, strings.Join(modelSpec.supportedQuality, "、"))
 	}
@@ -402,8 +356,12 @@ func parseImageOptions(command string, arguments []string, requireImages bool) (
 	return options, nil
 }
 
+func isGrokModel(model string) bool {
+	return model == grokModelName || model == grok20ModelName
+}
+
 func isBananaModel(model string) bool {
-	return model == banana2ModelName || model == bananaProModelName
+	return model == banana2ModelName || model == banana21ModelName || model == bananaProModelName
 }
 
 func containsString(values []string, wanted string) bool {
@@ -458,40 +416,7 @@ func isSupportedQuality(value string) bool {
 }
 
 func runGeneration(options generationOptions, stdout io.Writer, client httpDoer, endpoint string) error {
-	root, err := codexHome()
-	if err != nil {
-		return err
-	}
-	outputRoot := options.outputDir
-	if outputRoot == "" {
-		workingDirectory, err := os.Getwd()
-		if err != nil {
-			return fmt.Errorf("无法确定默认图片目录：%w", err)
-		}
-		outputRoot = filepath.Join(workingDirectory, "images")
-	}
-	apiKey, err := loadAPIKey(root)
-	if err != nil {
-		return err
-	}
-	imageBytes, err := collectRequestedImages(options, func(requestOptions generationOptions) ([][]byte, error) {
-		return requestGenerationImages(requestOptions, client, endpoint, apiKey)
-	})
-	if err != nil {
-		return err
-	}
-	outputFiles, saveErr := saveOutputImages(outputRoot, options.outputName, imageBytes)
-	if len(outputFiles) == 0 && saveErr != nil {
-		return fmt.Errorf("无法保存图片：%w", saveErr)
-	}
-	summary := outputSummary(outputFiles, options.n)
-	addGIFSummary(summary, outputFiles, options)
-	if saveErr != nil {
-		summary["warning"] = "部分图片保存失败，已保留其余成功图片。"
-		summary["diagnostic"] = redactError(saveErr.Error(), apiKey)
-	}
-	writeResult(stdout, summary)
-	return nil
+	return runImageBatch(options, stdout, client, endpoint, requestGenerationImages)
 }
 
 func requestGenerationImages(options generationOptions, client httpDoer, endpoint, apiKey string) ([][]byte, error) {
@@ -512,12 +437,12 @@ func requestGenerationImages(options generationOptions, client httpDoer, endpoin
 	request.Header.Set("User-Agent", "myautoapi-imagines-tool/"+version())
 	response, err := client.Do(request)
 	if err != nil {
-		return nil, errors.New(redactError("MyAutoAPI 请求无法发送："+err.Error(), apiKey))
+		return nil, imageStageError("request", fmt.Errorf("未能完成中转站请求：%w", err), apiKey)
 	}
 	defer response.Body.Close()
 	responseBody, err := readLimited(response.Body)
 	if err != nil {
-		return nil, fmt.Errorf("无法读取 MyAutoAPI 响应：%w", err)
+		return nil, atStage("response", fmt.Errorf("无法读取 MyAutoAPI 响应：%w", err))
 	}
 	return decodeImageResponse(response.StatusCode, responseBody, client, 0, apiKey)
 }
@@ -528,7 +453,7 @@ func generationPayload(options generationOptions) map[string]any {
 		"prompt": options.prompt,
 		"n":      options.n,
 	}
-	if options.model == grokModelName {
+	if isGrokModel(options.model) {
 		payload["response_format"] = "b64_json"
 		payload["aspect_ratio"] = options.aspectRatio
 		payload["resolution"] = options.resolution
@@ -548,42 +473,11 @@ func generationPayload(options generationOptions) map[string]any {
 }
 
 func runEdit(options generationOptions, stdout io.Writer, client httpDoer, endpoint string) error {
-	root, err := codexHome()
-	if err != nil {
-		return err
+	request := requestEditImages
+	if isBananaModel(options.model) {
+		request = requestBananaImages
 	}
-	outputRoot := options.outputDir
-	if outputRoot == "" {
-		workingDirectory, err := os.Getwd()
-		if err != nil {
-			return fmt.Errorf("无法确定默认图片目录：%w", err)
-		}
-		outputRoot = filepath.Join(workingDirectory, "images")
-	}
-	apiKey, err := loadAPIKey(root)
-	if err != nil {
-		return err
-	}
-	imageBytes, err := collectRequestedImages(options, func(requestOptions generationOptions) ([][]byte, error) {
-		if isBananaModel(requestOptions.model) {
-			return requestBananaImages(requestOptions, client, endpoint, apiKey)
-		}
-		return requestEditImages(requestOptions, client, endpoint, apiKey)
-	})
-	if err != nil {
-		return err
-	}
-	outputFiles, saveErr := saveOutputImages(outputRoot, options.outputName, imageBytes)
-	if len(outputFiles) == 0 && saveErr != nil {
-		return fmt.Errorf("无法保存图片：%w", saveErr)
-	}
-	summary := outputSummary(outputFiles, options.n)
-	if saveErr != nil {
-		summary["warning"] = "部分图片保存失败，已保留其余成功图片。"
-		summary["diagnostic"] = redactError(saveErr.Error(), apiKey)
-	}
-	writeResult(stdout, summary)
-	return nil
+	return runImageBatch(options, stdout, client, endpoint, request)
 }
 
 func requestBananaImages(options generationOptions, client httpDoer, endpoint, apiKey string) ([][]byte, error) {
@@ -604,12 +498,12 @@ func requestBananaImages(options generationOptions, client httpDoer, endpoint, a
 	request.Header.Set("User-Agent", "myautoapi-imagines-tool/"+version())
 	response, err := client.Do(request)
 	if err != nil {
-		return nil, errors.New(redactError("MyAutoAPI Nano Banana 请求无法发送："+err.Error(), apiKey))
+		return nil, imageStageError("request", fmt.Errorf("未能完成中转站请求：%w", err), apiKey)
 	}
 	defer response.Body.Close()
 	responseBody, err := readLimited(response.Body)
 	if err != nil {
-		return nil, fmt.Errorf("无法读取 MyAutoAPI Nano Banana 响应：%w", err)
+		return nil, atStage("response", fmt.Errorf("无法读取 MyAutoAPI Nano Banana 响应：%w", err))
 	}
 	return decodeResponsesImageResponse(response.StatusCode, responseBody, client, apiKey)
 }
@@ -672,53 +566,6 @@ func encodeBananaInputImage(path string) (string, error) {
 	return "data:" + mimeType + ";base64," + base64.StdEncoding.EncodeToString(content), nil
 }
 
-func collectRequestedImages(options generationOptions, request func(generationOptions) ([][]byte, error)) ([][]byte, error) {
-	type requestResult struct {
-		index  int
-		images [][]byte
-		err    error
-	}
-
-	results := make([]requestResult, options.n)
-	resultChannel := make(chan requestResult, options.n)
-	semaphore := make(chan struct{}, min(options.n, maxConcurrentImageRequests))
-	for index := 0; index < options.n; index++ {
-		go func(requestIndex int) {
-			semaphore <- struct{}{}
-			defer func() { <-semaphore }()
-			requestOptions := options
-			requestOptions.n = 1
-			images, err := request(requestOptions)
-			resultChannel <- requestResult{index: requestIndex, images: images, err: err}
-		}(index)
-	}
-	for range options.n {
-		result := <-resultChannel
-		results[result.index] = result
-	}
-
-	images := make([][]byte, 0, options.n)
-	var firstError error
-	for _, result := range results {
-		if firstError == nil && result.err != nil {
-			firstError = result.err
-		}
-		for _, image := range result.images {
-			if len(images) == options.n {
-				return images, nil
-			}
-			images = append(images, image)
-		}
-	}
-	if len(images) != 0 {
-		return images, nil
-	}
-	if firstError != nil {
-		return nil, firstError
-	}
-	return nil, errors.New("MyAutoAPI 未返回可保存的图片。")
-}
-
 func requestEditImages(options generationOptions, client httpDoer, endpoint, apiKey string) ([][]byte, error) {
 	multipartFile, contentType, err := buildEditMultipart(options)
 	if err != nil {
@@ -742,12 +589,12 @@ func requestEditImages(options generationOptions, client httpDoer, endpoint, api
 	request.Header.Set("User-Agent", "myautoapi-imagines-tool/"+version())
 	response, err := client.Do(request)
 	if err != nil {
-		return nil, errors.New(redactError("MyAutoAPI 图片编辑请求无法发送："+err.Error(), apiKey))
+		return nil, imageStageError("request", fmt.Errorf("未能完成中转站请求：%w", err), apiKey)
 	}
 	responseBody, err := readLimited(response.Body)
 	_ = response.Body.Close()
 	if err != nil {
-		return nil, fmt.Errorf("无法读取 MyAutoAPI 图片编辑响应：%w", err)
+		return nil, atStage("response", fmt.Errorf("无法读取 MyAutoAPI 图片编辑响应：%w", err))
 	}
 	return decodeImageResponse(response.StatusCode, responseBody, client, 0, apiKey)
 }
@@ -838,7 +685,7 @@ func editFields(options generationOptions) map[string]string {
 		"prompt": options.prompt,
 		"n":      strconv.Itoa(options.n),
 	}
-	if options.model == grokModelName {
+	if isGrokModel(options.model) {
 		fields["response_format"] = "b64_json"
 		return fields
 	}
@@ -850,15 +697,15 @@ func editFields(options generationOptions) map[string]string {
 
 func decodeImageResponse(statusCode int, responseBody []byte, client httpDoer, expectedCount int, apiKey string) ([][]byte, error) {
 	if statusCode < 200 || statusCode >= 300 {
-		return nil, fmt.Errorf("MyAutoAPI 返回 HTTP %d。", statusCode)
+		return nil, atStage("response", fmt.Errorf("MyAutoAPI 返回 HTTP %d。", statusCode))
 	}
 	var responseJSON any
 	if json.Unmarshal(responseBody, &responseJSON) != nil {
-		return nil, errors.New("MyAutoAPI 成功响应不是可解析的 JSON。")
+		return nil, atStage("response", errors.New("MyAutoAPI 成功响应不是可解析的 JSON。"))
 	}
 	images, err := extractImages(responseJSON, client)
 	if err != nil {
-		return nil, errors.New(redactError(err.Error(), apiKey))
+		return nil, imageStageError("response", err, apiKey)
 	}
 	if expectedCount > 0 && len(images) != expectedCount {
 		return nil, fmt.Errorf("MyAutoAPI 返回了 %d 张图片，预期 %d 张。", len(images), expectedCount)
@@ -868,15 +715,15 @@ func decodeImageResponse(statusCode int, responseBody []byte, client httpDoer, e
 
 func decodeResponsesImageResponse(statusCode int, responseBody []byte, client httpDoer, apiKey string) ([][]byte, error) {
 	if statusCode < 200 || statusCode >= 300 {
-		return nil, fmt.Errorf("MyAutoAPI 返回 HTTP %d。", statusCode)
+		return nil, atStage("response", fmt.Errorf("MyAutoAPI 返回 HTTP %d。", statusCode))
 	}
 	var responseJSON any
 	if json.Unmarshal(responseBody, &responseJSON) != nil {
-		return nil, errors.New("MyAutoAPI 成功响应不是可解析的 JSON。")
+		return nil, atStage("response", errors.New("MyAutoAPI 成功响应不是可解析的 JSON。"))
 	}
 	images, err := extractResponsesImages(responseJSON, client)
 	if err != nil {
-		return nil, errors.New(redactError(err.Error(), apiKey))
+		return nil, imageStageError("response", err, apiKey)
 	}
 	return images, nil
 }
@@ -928,6 +775,10 @@ func loadAPIKey(root string) (string, error) {
 	if source != keySourceDedicated {
 		return "", fmt.Errorf("Key 来源设置无效：%s", sourcePath)
 	}
+	return loadDedicatedImageKey(toolDir)
+}
+
+func loadDedicatedImageKey(toolDir string) (string, error) {
 	path := filepath.Join(toolDir, keyFileName)
 	info, err := os.Lstat(path)
 	if err != nil {
@@ -969,58 +820,6 @@ func loadAuthJSONKey(root string) (string, error) {
 		return "", errors.New("Codex auth.json 中缺少可用的 OPENAI_API_KEY。")
 	}
 	return strings.TrimSpace(key), nil
-}
-
-func saveOutputImage(outputRoot, requestedName, extension string, content []byte) (string, error) {
-	if err := os.MkdirAll(outputRoot, 0o777); err != nil {
-		return "", err
-	}
-	baseName := sanitizeOutputName(requestedName)
-	for attempt := 1; attempt <= 999; attempt++ {
-		fileName := baseName + "." + extension
-		if attempt > 1 {
-			fileName = fmt.Sprintf("%s-%d.%s", baseName, attempt, extension)
-		}
-		path := filepath.Join(outputRoot, fileName)
-		file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
-		if os.IsExist(err) {
-			continue
-		}
-		if err != nil {
-			return "", err
-		}
-		_, writeErr := file.Write(content)
-		closeErr := file.Close()
-		if writeErr != nil || closeErr != nil {
-			_ = os.Remove(path)
-			if writeErr != nil {
-				return "", writeErr
-			}
-			return "", closeErr
-		}
-		return path, nil
-	}
-	return "", errors.New("同名图片过多，请换一个文件名。")
-}
-
-func saveOutputImages(outputRoot, requestedName string, contents [][]byte) ([]string, error) {
-	paths := make([]string, 0, len(contents))
-	var failures []error
-	for index, content := range contents {
-		info := inspectImage(content)
-		name := requestedName
-		if len(contents) > 1 {
-			base := sanitizeOutputName(requestedName)
-			name = fmt.Sprintf("%s-%d", base, index+1)
-		}
-		path, err := saveOutputImage(outputRoot, name, info.extension, content)
-		if err != nil {
-			failures = append(failures, fmt.Errorf("第 %d 张图片无法保存：%w", index+1, err))
-			continue
-		}
-		paths = append(paths, path)
-	}
-	return paths, errors.Join(failures...)
 }
 
 func sanitizeOutputName(value string) string {
@@ -1124,38 +923,10 @@ func extractImages(responseJSON any, client httpDoer) ([][]byte, error) {
 		if !ok || !isHTTPSURL(candidate) {
 			continue
 		}
-		request, _ := http.NewRequest(http.MethodGet, candidate, nil)
-		request.Header.Set("User-Agent", "myautoapi-imagines-tool/"+version())
-		response, err := client.Do(request)
+		body, err := downloadImage(candidate, client)
 		if err != nil {
 			if firstDownloadError == nil {
-				firstDownloadError = fmt.Errorf("图片下载失败：%w", err)
-			}
-			continue
-		}
-		body, err := readLimited(response.Body)
-		_ = response.Body.Close()
-		if err != nil {
-			if firstDownloadError == nil {
-				firstDownloadError = fmt.Errorf("图片下载失败：%w", err)
-			}
-			continue
-		}
-		if response.StatusCode < 200 || response.StatusCode >= 300 {
-			if firstDownloadError == nil {
-				firstDownloadError = fmt.Errorf("图片 URL 下载返回 HTTP %d。", response.StatusCode)
-			}
-			continue
-		}
-		if len(body) == 0 {
-			if firstDownloadError == nil {
-				firstDownloadError = errors.New("图片 URL 下载结果为空。")
-			}
-			continue
-		}
-		if inspectImage(body).format == "unknown" {
-			if firstDownloadError == nil {
-				firstDownloadError = errors.New("图片 URL 返回的内容不是支持的图片格式。")
+				firstDownloadError = err
 			}
 			continue
 		}
@@ -1265,23 +1036,29 @@ func appendUniqueString(values *[]string, candidate string) {
 }
 
 func downloadImage(candidate string, client httpDoer) ([]byte, error) {
-	request, _ := http.NewRequest(http.MethodGet, candidate, nil)
+	request, err := http.NewRequest(http.MethodGet, candidate, nil)
+	if err != nil {
+		return nil, atStage("download", errors.New("图片下载地址无效。"))
+	}
 	request.Header.Set("User-Agent", "myautoapi-imagines-tool/"+version())
 	response, err := client.Do(request)
 	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return nil, atStage("download", context.DeadlineExceeded)
+		}
 		message := regexp.MustCompile(`https?://[^\s"'<>]+`).ReplaceAllString(err.Error(), "[图片地址已隐藏]")
-		return nil, fmt.Errorf("图片下载失败：%s", message)
+		return nil, atStage("download", errors.New("图片下载失败："+message))
 	}
 	defer response.Body.Close()
 	body, err := readLimited(response.Body)
 	if err != nil {
-		return nil, fmt.Errorf("图片下载失败：%w", err)
+		return nil, atStage("download", fmt.Errorf("图片下载失败：%w", err))
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return nil, fmt.Errorf("图片 URL 下载返回 HTTP %d。", response.StatusCode)
+		return nil, atStage("download", fmt.Errorf("图片 URL 下载返回 HTTP %d。", response.StatusCode))
 	}
 	if len(body) == 0 || inspectImage(body).format == "unknown" {
-		return nil, errors.New("图片 URL 返回的内容不是支持的图片格式。")
+		return nil, atStage("download", errors.New("图片 URL 返回的内容不是支持的图片格式。"))
 	}
 	return body, nil
 }

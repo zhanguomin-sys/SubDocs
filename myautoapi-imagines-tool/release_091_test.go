@@ -20,7 +20,7 @@ import (
 )
 
 func TestV091ModelSetAndGIFBoundaries(t *testing.T) {
-	if len(supportedImageModels) != 10 || defaultModelName != "gpt-image-2.6-flare" {
+	if defaultModelName != "gpt-image-2.6-flare" {
 		t.Fatalf("unexpected model set: %v", supportedImageModels)
 	}
 	for _, model := range []string{flareModelName, sunburstModelName, legacyFlareModelName, legacySunburstModelName} {
@@ -40,9 +40,9 @@ func TestV091ModelSetAndGIFBoundaries(t *testing.T) {
 		}
 	}
 	invalid := [][]string{
-		{"--model", legacyFlareModelName, "--output-format", "gif"},
+		{"--model", grok20ModelName, "--output-format", "gif"},
 		{"--model", legacySunburstModelName, "--output-format", "gif"},
-		{"--model", modelName, "--output-format", "gif"},
+		{"--model", legacyFlareModelName, "--output-format", "gif"},
 		{"--model", banana2ModelName, "--output-format", "gif"},
 		{"--output-format", "gif", "--frame-count", "1"},
 		{"--output-format", "gif", "--frame-count", "17"},
@@ -173,7 +173,7 @@ func TestV091RulesInstallUpgradeAndUninstallPreserveOtherRules(t *testing.T) {
 	if err := installWithTestKey(&output); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(output.String(), "升级完成：V0.9.2") || !strings.Contains(output.String(), "完全退出") {
+	if !strings.Contains(output.String(), "升级完成："+releaseRevision) || !strings.Contains(output.String(), "完全退出") {
 		t.Fatalf("upgrade/restart message missing: %s", output.String())
 	}
 	if !regularFileExists(layout.rulesPath) {

@@ -27,12 +27,23 @@ def release_bytes(root, item):
     return data
 
 
-def prepare_bundle():
-    """Package the same released EXE and installer used by the documentation."""
-    image_root = INSTALL / "myautoapi-imagines-tool"
-    image_release = json.loads((image_root / "latest.json").read_bytes())
-    image = {"version": image_release["version"], **image_release["files"]["windows/amd64"]}
-    image_bytes = release_bytes(image_root, image)
+def prepare_bundle(image_source):
+    """Build the native Windows image tool and bundle the released model catalog."""
+    image_version = (image_source / "VERSION").read_text().strip()
+    target = f"myautoapi-imagines-tool-v{image_version}-windows-amd64.exe"
+    env = dict(os.environ, GOOS="windows", GOARCH="amd64", CGO_ENABLED="0")
+    with tempfile.TemporaryDirectory(prefix="myautoapi-image-") as temporary:
+        binary = Path(temporary) / target
+        subprocess.run(
+            ["go", "build", "-mod=readonly", "-trimpath", "-buildvcs=false",
+             "-ldflags", "-s -w", "-o", str(binary), "."],
+            env=env, cwd=image_source, check=True,
+        )
+        image_bytes = binary.read_bytes()
+    image = {
+        "version": image_version, "path": f"releases/v{image_version}/{target}",
+        "sha256": hashlib.sha256(image_bytes).hexdigest(), "size": len(image_bytes),
+    }
     if not image_bytes.startswith(b"MZ"):
         raise SystemExit("Expected a Windows image tool executable")
 
@@ -69,14 +80,17 @@ def prepare_bundle():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--prepare-bundle", action="store_true", help="stage package files for Go tests")
+    parser.add_argument("--image-source", type=Path, default=ROOT.parents[1] / "myautoapi-imagines-tool",
+                        help="native image-tool source directory")
+    parser.add_argument("--output", type=Path, help="write a local EXE without updating the website manifest")
     options = parser.parse_args()
-    prepare_bundle()
+    prepare_bundle(options.image_source.resolve())
     if options.prepare_bundle:
         return
     source = (ROOT / "config.go").read_text(encoding="utf-8")
     version = re.search(r'\bversion\s*=\s*"(\d+\.\d+\.\d+)"', source)[1]
     name = f"myautoapi-quick-connect-{version}-windows-x64.exe"
-    release = DOWNLOAD / "quick-connect" / name
+    release = options.output or DOWNLOAD / "quick-connect" / name
     host_env = os.environ.copy()
     host_env.pop("GOOS", None)
     host_env.pop("GOARCH", None)
@@ -113,9 +127,10 @@ def main():
     release.write_bytes(payload)
     manifest = {"version": version, "path": f"/download/quick-connect/{name}",
                 "sha256": digest, "size": len(payload)}
-    (DOWNLOAD / "myautoapi-quick-connect-windows-x64.json").write_text(
-        json.dumps(manifest, indent=2) + "\n", encoding="utf-8",
-    )
+    if options.output is None:
+        (DOWNLOAD / "myautoapi-quick-connect-windows-x64.json").write_text(
+            json.dumps(manifest, indent=2) + "\n", encoding="utf-8",
+        )
     print(f"{release}: {len(payload)} bytes, SHA-256 {digest}")
 
 

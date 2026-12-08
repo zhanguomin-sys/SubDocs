@@ -20,25 +20,19 @@ node --test tests/*.test.mjs
 - `docs/public/install/codex-models.sh`
 - `docs/public/install/myautoapi-imagines-tool/install.ps1`
 - `docs/public/install/myautoapi-imagines-tool/install.sh`
-- `docs/public/install/myautoapi-imagines-tool/releases/v0.9.7-upstream-af1c363/`
+- `docs/public/install/myautoapi-imagines-tool/releases/v0.9.11/`
 - `docs/public/install/myautoapi-imagines-tool/current/`
 - `docs/public/install/myautoapi-imagines-tool/latest.json`
 
 ### 图片工具制品来源
 
-当前 V0.9.7 制品来自 `youdaowudao/subdocs` 固定提交 `af1c363279957b289bdbf1593a2031c900470919` 的原生程序。通过 `myautoapi-imagines-tool/release/port_upstream.py` 迁移品牌、API 和更新域名，并重新计算 Apple Silicon 程序现有 ad-hoc 签名的分页哈希。来源校验值与输出校验值记录在 `myautoapi-imagines-tool/release/upstream-port.json`。
+当前 V0.9.11 制品来自仓库的 `myautoapi-imagines-tool/` Go 源码。使用 Go 1.25.0 和 `CGO_ENABLED=0`，分别构建 Windows x64、Linux x64、Apple Silicon 和 Intel Mac。构建参数为 `go build -mod=readonly -trimpath -buildvcs=false -ldflags '-s -w'`。Windows 制品与接入助手的内置绘图工具使用同一份二进制。
 
-维护者在仓库根目录使用固定上游检出目录复现制品：
-
-```text
-python myautoapi-imagines-tool/release/port_upstream.py <上游仓库目录>
-```
-
-脚本校验四个平台的上游 SHA-256，生成独立的 `releases/v0.9.7-upstream-af1c363/` 归档、无版本号的 `current/` 制品、两份校验清单、`latest.json` 和安装脚本中的新哈希。原生更新清单指向带版本的归档文件，稳定安装入口仍使用 `current/`。旧归档保持原字节和 immutable 缓存。旧 `build_release.py` 只供历史复现。
+`latest.json` 和公开安装脚本指向带版本号的归档。`current/` 仍提供同字节副本。发布时同步更新脚本、清单和校验文件。V0.9.7 的上游归档及来源记录保持原样。
 
 Windows 接入助手在 `myautoapi-codex-installer/quick-connect/` 内维护。构建用 `python3 myautoapi-codex-installer/quick-connect/build.py`，生成带版本的 x64 程序和 `docs/public/download/myautoapi-quick-connect-windows-x64.json`；两者需一同发布。更新程序时递增版本，保留旧版本下载文件。
 
-初次安装或显式重新配置 Key 时，公开安装入口先显示输入提示，读取非空的一行，再通过管道调用 `install --key-stdin`；该原生选项会静默等输入，不能直接连接交互终端。普通更新使用工具自身的 `update`，保留已保存的 Key；它先比较版本，版本相同时不会因 SHA-256 变化下载。同版本制品替换需 `update --reinstall`，该原生重装保留 Key；也可重新使用稳定安装入口并显式配置 Key。下载后仍校验 SHA-256 与程序版本。保留用户当前不带版本号的安装入口与 `current/` 地址，不要求用户追加版本参数。
+公开安装入口提示输入专门画图分组 Key，并以 `install --key-stdin` 交给已校验的原生制品。终端用户可以再次运行该入口升级。Windows 接入助手也支持在「安装绘图模型」中升级。
 
 发布前使用隔离 `CODEX_HOME` 和合成 Key 检查 Windows、Linux 安装及更新流程、生成的 Skill/规则与固定域名，并核对所有制品的 SHA-256。两个 Mac 制品尚未实机验证；Apple Silicon 只完成 ad-hoc 签名分页哈希核验，不能据此宣称 Mac 实机可用。
 

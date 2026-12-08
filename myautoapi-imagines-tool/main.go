@@ -1,13 +1,15 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"time"
 )
-
-const generationFailureMessage = "生成失败。请到后台查看是否有生成记录，或让 AI 修复生图工具。"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
@@ -25,6 +27,10 @@ func run(arguments []string, stdout, stderr io.Writer) int {
 		options := installOptions{}
 		for _, argument := range arguments[1:] {
 			switch argument {
+			case "--key-stdin":
+				options.keyStdin = true
+			case "--keep-key":
+				options.keepKey = true
 			case "--integrated":
 				options.integrated = true
 				options.compareProgrammingKey = true
@@ -32,15 +38,16 @@ func run(arguments []string, stdout, stderr io.Writer) int {
 				err = fmt.Errorf("安装参数无效：%s", argument)
 			}
 		}
+		if options.keepKey && (options.keyStdin || options.integrated) {
+			err = fmt.Errorf("--keep-key 只能单独用于升级现有安装。")
+		}
 		if err == nil {
 			err = installWithOptions(stdout, os.Stdin, options)
 		}
 	case "uninstall":
 		err = uninstall(stdout)
-	case "generate":
-		err = generate(arguments[1:], stdout)
-	case "edit":
-		err = edit(arguments[1:], stdout)
+	case "generate", "edit":
+		return runImage(arguments[0], arguments[1:], stdout, stderr)
 	case "models":
 		err = models(arguments[1:], stdout)
 	case "paths":
@@ -69,14 +76,6 @@ func run(arguments []string, stdout, stderr io.Writer) int {
 	}
 
 	diagnostic := redactError(err.Error(), "")
-	if arguments[0] == "generate" || arguments[0] == "edit" {
-		writeResult(stderr, map[string]any{
-			"ok":         false,
-			"error":      generationFailureMessage,
-			"diagnostic": diagnostic,
-		})
-		return 1
-	}
 	writeResult(stderr, map[string]any{"ok": false, "error": diagnostic})
 	return 1
 }
@@ -85,4 +84,66 @@ func writeResult(destination io.Writer, value any) {
 	encoder := json.NewEncoder(destination)
 	encoder.SetEscapeHTML(false)
 	_ = encoder.Encode(value)
+}
+
+func runImage(command string, args []string, stdout, stderr io.Writer) int {
+	start := time.Now()
+	ctx, cancel := context.WithTimeout(context.Background(), generationTimeout)
+	defer cancel()
+	flow := &imageFlow{ctx: ctx, stderr: stderr, start: start}
+	editMode := command == "edit"
+	options, err := parseImageOptions(command, args, editMode)
+	if err != nil {
+		writeResult(stderr, flow.failure(err))
+		return 1
+	}
+	if options.outputDir != "" {
+		options.outputDir, err = filepath.Abs(options.outputDir)
+		if err != nil {
+			writeResult(stderr, flow.failure(atStage("prepare", fmt.Errorf("无法确定输出目录：%w", err))))
+			return 1
+		}
+	}
+	flow.progress("正在准备图片请求。")
+	done := make(chan struct{})
+	stop := make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(10 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-ticker.C:
+				flow.progress("")
+			}
+		}
+	}()
+	client := flowClient{httpDoer: newHTTPClient(), flow: flow}
+	endpoint := apiURL
+	if editMode {
+		endpoint = apiEditURL
+	}
+	if isBananaModel(options.model) {
+		endpoint = apiResponsesURL
+	}
+	options.flow = flow
+	var summary bytes.Buffer
+	if editMode {
+		err = runEdit(options, &summary, client, endpoint)
+	} else {
+		err = runGeneration(options, &summary, client, endpoint)
+	}
+	close(stop)
+	<-done
+	flow.mu.Lock()
+	flow.closed = true
+	flow.mu.Unlock()
+	if err != nil {
+		writeResult(stderr, flow.failure(err))
+		return 1
+	}
+	_, _ = summary.WriteTo(stdout)
+	return 0
 }
