@@ -33,6 +33,8 @@ for _ in $(seq 1 50); do
   sleep 0.1
 done
 MYAUTOAPI_TEST_SERVER="http://127.0.0.1:$(head -n 1 "$TEST_ROOT/usage.port")"
+MYAUTOAPI_TEST_CATALOG="$ROOT_DIR/install/models.json"
+export MYAUTOAPI_TEST_CATALOG
 MYAUTOAPI_TEST_REAL_CURL="$(command -v curl)"
 MYAUTOAPI_TEST_CURL_LOG="$TEST_ROOT/curl.log"
 MYAUTOAPI_TEST_PBPASTE_LOG="$TEST_ROOT/pbpaste.log"
@@ -149,6 +151,23 @@ EOF
 #!/usr/bin/env bash
 # 记录参数，并把检查密钥的地址换成本地假服务器；没有假服务器时按网络不通处理。
 printf '%s\n' "$*" >> "$MYAUTOAPI_TEST_CURL_LOG"
+case " $* " in
+  *docs.myautoapi.com/install/myautoapi-codex-installer/myautoapi-models-*)
+    if [ "${MYAUTOAPI_TEST_CATALOG_FAILURE:-}" = download ]; then exit 7; fi
+    while [ "$#" -gt 0 ]; do
+      if [ "$1" = -o ]; then
+        if [ "${MYAUTOAPI_TEST_CATALOG_FAILURE:-}" = corrupt ]; then
+          printf 'invalid catalog' > "$2"
+        else
+          cp "$MYAUTOAPI_TEST_CATALOG" "$2"
+        fi
+        exit $?
+      fi
+      shift
+    done
+    exit 1
+    ;;
+esac
 if [ -z "${MYAUTOAPI_TEST_SERVER:-}" ]; then
   exit 7
 fi
@@ -253,8 +272,8 @@ assert_contains "$SHELL_SCRIPT" 'sleep 0.5' "Shell 每条非空提示间隔 0.5 
 assert_contains "$POWERSHELL_SCRIPT" 'Start-Sleep -Milliseconds 500' "PowerShell 每条非空提示间隔 0.5 秒"
 assert_contains "$SHELL_SCRIPT" '欢迎使用 MyAutoAPI 中转站 Codex 一键配置脚本。' "Shell 使用指定欢迎语"
 assert_contains "$POWERSHELL_SCRIPT" '欢迎使用 MyAutoAPI 中转站 Codex 一键配置脚本。' "PowerShell 使用指定欢迎语"
-assert_contains "$SHELL_SCRIPT" '本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml 和 auth.json。' "Shell 使用指定脚本说明"
-assert_contains "$POWERSHELL_SCRIPT" '本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml 和 auth.json。' "PowerShell 使用指定脚本说明"
+assert_contains "$SHELL_SCRIPT" '本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml、auth.json 和模型列表。' "Shell 使用指定脚本说明"
+assert_contains "$POWERSHELL_SCRIPT" '本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml、auth.json 和模型列表。' "PowerShell 使用指定脚本说明"
 assert_contains "$SHELL_SCRIPT" '请粘贴从 MyAutoAPI 中转站复制过来的 API Key，然后回车确认' "Shell 使用指定 API Key 提示"
 assert_contains "$POWERSHELL_SCRIPT" '请粘贴从 MyAutoAPI 中转站复制过来的 API Key，然后回车确认' "PowerShell 使用指定 API Key 提示"
 assert_contains "$SHELL_SCRIPT" '配置已经完成，可以关闭终端了。' "Shell 使用指定完成提示"
@@ -310,7 +329,7 @@ new_home="$TEST_ROOT/new-home"
 mkdir -p "$new_home"
 if run_shell_script "$new_home" 'sk-new-test\n' "$new_home/output.txt"; then
   new_output="$(<"$new_home/output.txt")"
-  new_intro_block=$'欢迎使用 MyAutoAPI 中转站 Codex 一键配置脚本。\n\n本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml 和 auth.json。\n\n写入配置前会自动关闭 ChatGPT 软件和 Codex，正在运行的任务会中断。'
+  new_intro_block=$'欢迎使用 MyAutoAPI 中转站 Codex 一键配置脚本。\n\n本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml、auth.json 和模型列表。\n\n写入配置前会自动关闭 ChatGPT 软件和 Codex，正在运行的任务会中断。'
   new_finish_block=$'配置已经完成，可以关闭终端了。\n\n当前未检测到 ChatGPT/Codex CLI 运行，请启动软件后进行测试。\n\n感谢您对 MyAutoAPI 中转站的支持，使用过程中如有问题请联系网站客服。'
   if [ -f "$new_home/.codex/config.toml" ] &&
      [ -f "$new_home/.codex/auth.json" ] &&
@@ -327,7 +346,7 @@ fi
 
 if [ -f "$new_home/.codex/config.toml" ]; then
   # 比对安装脚本生成的接口、默认模型和推理强度。
-  if cmp -s "$new_home/.codex/config.toml" "$ROOT_DIR/tests/fixtures/expected-config.toml"; then
+  if python3 -c 'import sys, tomllib; p=sys.argv[1]; text=open(p, encoding="utf-8").read(); config=tomllib.loads(text); assert config["model_catalog_json"] == sys.argv[3]; assert "\n".join(line for line in text.split("\n") if not line.startswith("model_catalog_json = ")) == open(sys.argv[2], encoding="utf-8").read()' "$new_home/.codex/config.toml" "$ROOT_DIR/tests/fixtures/expected-config.toml" "$new_home/.codex/myautoapi-five-models.json" && cmp -s "$new_home/.codex/myautoapi-five-models.json" "$ROOT_DIR/install/models.json"; then
     pass "没有旧文件时 config.toml 写入中转站接口、gpt-6.2-sol 和 xhigh"
   else
     fail "没有旧文件时 config.toml 写入中转站接口、gpt-6.2-sol 和 xhigh"
@@ -344,13 +363,32 @@ if [ -f "$new_home/.codex/config.toml" ]; then
   fi
 fi
 
+for failure in download corrupt; do
+  failure_home="$TEST_ROOT/catalog-$failure"
+  mkdir -p "$failure_home/.codex"
+  printf 'original config\n' > "$failure_home/.codex/config.toml"
+  printf 'original auth\n' > "$failure_home/.codex/auth.json"
+  if ! MYAUTOAPI_TEST_CATALOG_FAILURE="$failure" MYAUTOAPI_TEST_PS_OUTPUT='4321 1 1000 S codex\n' run_shell_script "$failure_home" 'sk-new-test\n' "$failure_home/output.txt" &&
+     [ "$(cat "$failure_home/.codex/config.toml")" = 'original config' ] &&
+     [ ! -s "$failure_home/kill.log" ] &&
+     [ ! -e "$failure_home/.codex/myautoapi-five-models.json" ] &&
+     [ -z "$(find "$failure_home/.codex" -name '.models.json.tmp.*' -print)" ]; then
+    pass "模型列表 $failure 失败时不关闭客户端或更改配置"
+  else
+    fail "模型列表 $failure 失败时不关闭客户端或更改配置"
+    cat "$failure_home/output.txt"
+    find "$failure_home/.codex" -maxdepth 1 -type f -printf '%f\n'
+    cat "$failure_home/kill.log"
+  fi
+done
+
 accept_home="$TEST_ROOT/accept-home"
 mkdir -p "$accept_home/.codex"
 printf 'old config\n' > "$accept_home/.codex/config.toml"
 printf 'old auth\n' > "$accept_home/.codex/auth.json"
 if run_shell_script "$accept_home" 'sk-accept-test\n' "$accept_home/output.txt"; then
   accept_output="$(<"$accept_home/output.txt")"
-  existing_block=$'本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml 和 auth.json。\n\n检测到已有配置，会先备份；config.toml 改写中转站接口和模型，去掉以前写入的完全访问设置和其它接口，其余设置保留。\n\n写入配置前会自动关闭 ChatGPT 软件和 Codex，正在运行的任务会中断。'
+  existing_block=$'本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml、auth.json 和模型列表。\n\n检测到已有配置，会先备份；config.toml 改写中转站接口和模型，去掉以前写入的完全访问设置和其它接口，其余设置保留。\n\n写入配置前会自动关闭 ChatGPT 软件和 Codex，正在运行的任务会中断。'
   config_backups="$(find "$accept_home/.codex" -name 'config.toml.bak.*' | wc -l)"
   auth_backups="$(find "$accept_home/.codex" -name 'auth.json.bak.*' | wc -l)"
   if [ "$config_backups" -eq 1 ] && [ "$auth_backups" -eq 1 ] &&
@@ -697,7 +735,7 @@ if awk '/^main\(\) \{/ { inside = 1 } inside && /stop_running_clients/ { stop = 
 else
   fail "Shell 先关闭 Codex，再写配置"
 fi
-if awk '/^\$StopResult = Stop-RunningClients/ { stop = NR } /^Write-CodexFiles -ApiKey/ { write = NR } END { exit !(stop && write && stop < write) }' "$POWERSHELL_SCRIPT"; then
+if awk '/^[[:space:]]*\$StopResult = Stop-RunningClients/ { stop = NR } /^[[:space:]]*Write-CodexFiles -ApiKey/ { write = NR } END { exit !(stop && write && stop < write) }' "$POWERSHELL_SCRIPT"; then
   pass "PowerShell 先关闭 Codex，再写配置"
 else
   fail "PowerShell 先关闭 Codex，再写配置"

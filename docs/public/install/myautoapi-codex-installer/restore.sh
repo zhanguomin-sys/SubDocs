@@ -120,7 +120,7 @@ clean_config() {
         next
       }
 
-      if (in_root && match_line ~ /^[[:space:]]*(model_provider|model|review_model)[[:space:]]*=/) {
+      if (in_root && (match_line ~ /^[[:space:]]*(model_provider|model|review_model)[[:space:]]*=/ || (match_line ~ /^[[:space:]]*model_catalog_json[[:space:]]*=/ && match_line ~ /myautoapi-five-models\.json/))) {
         removed_root = 1
         skip_value = multiline != ""
         next

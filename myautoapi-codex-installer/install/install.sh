@@ -4,9 +4,12 @@ set -euo pipefail
 CODEX_BASE_URL="https://api.myautoapi.com"
 CODEX_MODEL="gpt-6.2-sol"
 CODEX_REASONING_EFFORT="xhigh"
+CATALOG_URL="https://docs.myautoapi.com/install/myautoapi-codex-installer/myautoapi-models-e7092059dcf0.json"
+CATALOG_SHA256="e7092059dcf0401f7103a6ff6e25830ae8361a4761281b0b2fb790a9a2b7cd8c"
 CODEX_HOME="$HOME/.codex"
 CONFIG_FILE="$CODEX_HOME/config.toml"
 AUTH_FILE="$CODEX_HOME/auth.json"
+CATALOG_FILE="$CODEX_HOME/myautoapi-five-models.json"
 USAGE_URL="$CODEX_BASE_URL/v1/usage"
 read_clipboard=false
 key_state=unknown
@@ -530,7 +533,7 @@ obtain_api_key() {
 # 导入时 config.toml 写入 model_provider、model、model_reasoning_effort，以及作为第一个段的
 # [model_providers.OpenAI]，并写入旧会话使用的 [model_providers.myautoapi]。
 # 删掉的内容：开头的 review_model、以前版本写的完全访问和沙箱
-# 设置、推理强度、国产模型列表 model_catalog_json（重新接入后国产模型照旧要再导入）、
+# 设置、推理强度、旧的 model_catalog_json（重新接入后国产模型照旧要再导入）、
 # profile（会盖过 model 的设置）、会让 Key 不生效的登录设置 forced_login_method 和
 # cli_auth_credentials_store；所有接口段 [model_providers.*]，包括写成
 # model_providers.xx = 或 {…} 形式的。其它内容原样保留（包括 Codex App 设置沙箱时写的
@@ -538,7 +541,7 @@ obtain_api_key() {
 # 与 install.ps1 使用相同的默认模型、推理强度和配置转换规则。
 # 按字节处理（LC_ALL=C），各系统的 awk 结果相同。
 codex_config() {
-  LC_ALL=C awk -v model="$CODEX_MODEL" -v reasoning_effort="$CODEX_REASONING_EFFORT" -v base_url="$CODEX_BASE_URL" '
+  MYAUTOAPI_CATALOG_VALUE="$(json_escape "$CATALOG_FILE")" LC_ALL=C awk -v model="$CODEX_MODEL" -v reasoning_effort="$CODEX_REASONING_EFFORT" -v base_url="$CODEX_BASE_URL" '
     # 跟踪 TOML 多行字符串和数组、行内表的括号，字符串里的内容不会被当成表或键。
     # multiline 是这一行结束时还没关上的 """ 或 \047\047\047，depth 加上这一行打开减去
     # 关上的 [ { 个数；注释和单行字符串整段跳过，里面的引号和括号不算。
@@ -664,7 +667,7 @@ codex_config() {
       table_end = table_count
       while (table_end >= table_start && table[table_end] ~ /^[ \t]*$/) table_end--
 
-      out = "model_provider = \"OpenAI\"" newline "model = \"" model "\"" newline "model_reasoning_effort = \"" reasoning_effort "\""
+      out = "model_provider = \"OpenAI\"" newline "model = \"" model "\"" newline "model_reasoning_effort = \"" reasoning_effort "\"" newline "model_catalog_json = \"" ENVIRON["MYAUTOAPI_CATALOG_VALUE"] "\""
       for (i = root_start; i <= root_end; i++) out = out newline root[i]
       out = out newline newline "[model_providers.OpenAI]" newline "name = \"OpenAI\"" newline "base_url = \"" base_url "\"" newline "wire_api = \"responses\"" newline "requires_openai_auth = true"
       # 旧会话按 provider ID 恢复，两个 ID 都使用本次写入的 API Key。
@@ -676,6 +679,29 @@ codex_config() {
       printf "%s", out
     }
   ' "$1"
+}
+
+prepare_catalog() {
+  mkdir -p "$CODEX_HOME"
+  umask 077
+  catalog_temp="$(mktemp "$CODEX_HOME/.models.json.tmp.XXXXXX")"
+  if ! curl -fsSL --max-time 30 "$CATALOG_URL" -o "$catalog_temp"; then
+    printf '%s\n' "下载模型列表失败，请重新运行安装命令。" >&2
+    return 1
+  fi
+  local actual_hash
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual_hash="$(sha256sum "$catalog_temp")"
+  elif command -v shasum >/dev/null 2>&1; then
+    actual_hash="$(shasum -a 256 "$catalog_temp")"
+  else
+    printf '%s\n' "未找到 SHA-256 校验工具，无法安装模型列表。" >&2
+    return 1
+  fi
+  if [ "${actual_hash%% *}" != "$CATALOG_SHA256" ]; then
+    printf '%s\n' "模型列表校验失败，请重新运行安装命令。" >&2
+    return 1
+  fi
 }
 
 write_codex_files() {
@@ -701,6 +727,8 @@ write_codex_files() {
 
   backup_if_exists "$CONFIG_FILE"
   backup_if_exists "$AUTH_FILE" true
+  backup_if_exists "$CATALOG_FILE"
+  mv -f "$catalog_temp" "$CATALOG_FILE"
   mv -f "$config_temp" "$CONFIG_FILE"
   mv -f "$auth_temp" "$AUTH_FILE"
   chmod 600 "$AUTH_FILE" 2>/dev/null || true
@@ -722,7 +750,7 @@ main() {
 
   say "欢迎使用 MyAutoAPI 中转站 Codex 一键配置脚本。"
   say ""
-  say "本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml 和 auth.json。"
+  say "本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml、auth.json 和模型列表。"
 
   show_write_plan
   say ""
@@ -732,8 +760,12 @@ main() {
   local api_key
   obtain_api_key api_key
 
+  catalog_temp=""
+  trap 'rm -f "${catalog_temp:-}"' EXIT
+  prepare_catalog
   stop_running_clients
   write_codex_files "$api_key"
+  trap - EXIT
 
   say ""
   say "配置已经完成，可以关闭终端了。"

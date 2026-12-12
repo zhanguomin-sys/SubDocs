@@ -6,7 +6,7 @@ title: 快速开始
 
 第一次使用 Windows 版 Codex App 时，按下面步骤配置。配置完成后，Codex 会通过 MyAutoAPI 使用 AI 模型。
 
-Windows 和 Mac / Linux 脚本默认配置 `gpt-6.2-sol`，推理强度为 `xhigh`（XHigh）。
+Windows 和 Mac / Linux 脚本默认配置 `gpt-6.2-sol`，推理强度为 `xhigh`（XHigh）。模型列表包含 `gpt-6.1-terra`、`gpt-6.1-sol`、`gpt-6.2-sol`、`gpt-6.2-astra` 和 `gpt-6.3-astra`。
 
 开始前确认：
 
@@ -93,12 +93,13 @@ curl -fsSL https://docs.myautoapi.com/install/myautoapi-codex-installer/install.
 
 脚本开源，完全公开，绝对无任何问题。
 
-这个脚本只做两件事：写入 Codex 配置；写入后关闭正在运行的 ChatGPT 软件和 Codex，让新配置生效。不会修改系统设置，也不会安装或改动其他软件。不放心就用下面的 CC Switch 或手动配置。
+这个脚本下载并校验模型列表，关闭正在运行的 ChatGPT 软件和 Codex，然后写入配置。不会修改系统设置，也不会安装或改动其他软件。不放心就用下面的 CC Switch 或手动配置。
 
 | 文件 | 作用 |
 | --- | --- |
 | `C:\Users\你的用户名\.codex\config.toml` | 写入 MyAutoAPI 接口地址、模型和 Responses 配置 |
 | `C:\Users\你的用户名\.codex\auth.json` | 写入 MyAutoAPI API Key |
+| `C:\Users\你的用户名\.codex\myautoapi-five-models.json` | 保存五个可选模型 |
 
 写入前会自动备份旧文件。
 

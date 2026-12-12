@@ -3,11 +3,14 @@ $ErrorActionPreference = "Stop"
 $CodexBaseUrl = "https://api.myautoapi.com"
 $CodexModel = "gpt-6.2-sol"
 $CodexReasoningEffort = "xhigh"
+$CatalogUrl = "https://docs.myautoapi.com/install/myautoapi-codex-installer/myautoapi-models-e7092059dcf0.json"
+$CatalogSha256 = "e7092059dcf0401f7103a6ff6e25830ae8361a4761281b0b2fb790a9a2b7cd8c"
 $UsageUrl = "$CodexBaseUrl/v1/usage"
 
 $CodexHome = Join-Path $HOME ".codex"
 $ConfigFile = Join-Path $CodexHome "config.toml"
 $AuthFile = Join-Path $CodexHome "auth.json"
+$CatalogFile = Join-Path $CodexHome "myautoapi-five-models.json"
 
 function Say([string]$Message) {
   Write-Host $Message
@@ -392,14 +395,15 @@ function Remove-BlankEnds([System.Collections.Generic.List[string]]$Lines) {
 # 导入时 config.toml 写入 model_provider、model、model_reasoning_effort，以及作为第一个段的
 # [model_providers.OpenAI]，并写入旧会话使用的 [model_providers.myautoapi]。
 # 删掉的内容：开头的 review_model、以前版本写的完全访问和沙箱
-# 设置、推理强度、国产模型列表 model_catalog_json（重新接入后国产模型照旧要再导入）、
+# 设置、推理强度、旧的 model_catalog_json（重新接入后国产模型照旧要再导入）、
 # profile（会盖过 model 的设置）、会让 Key 不生效的登录设置 forced_login_method 和
 # cli_auth_credentials_store；所有接口段 [model_providers.*]，包括写成
 # model_providers.xx = 或 {…} 形式的。其它内容原样保留（包括 Codex App 设置沙箱时写的
 # [windows]），旧文件另有备份。取舍见 quick-connect/取舍记录.md。
 # 与 install.sh 使用相同的默认模型、推理强度和配置转换规则。
 function Get-CodexConfig([string]$Old) {
-  $root = "model_provider = `"OpenAI`"`nmodel = `"$CodexModel`"`nmodel_reasoning_effort = `"$CodexReasoningEffort`""
+  $escapedCatalog = ConvertTo-JsonText $CatalogFile
+  $root = "model_provider = `"OpenAI`"`nmodel = `"$CodexModel`"`nmodel_reasoning_effort = `"$CodexReasoningEffort`"`nmodel_catalog_json = `"$escapedCatalog`""
   $provider = "[model_providers.OpenAI]`nname = `"OpenAI`"`nbase_url = `"$CodexBaseUrl`"`nwire_api = `"responses`"`nrequires_openai_auth = true"
   if ($Old.StartsWith([string][char]0xFEFF, [System.StringComparison]::Ordinal)) { $Old = $Old.Substring(1) }
   $newline = if ($Old.Contains("`r`n")) { "`r`n" } else { "`n" }
@@ -461,7 +465,24 @@ function Get-CodexConfig([string]$Old) {
   return [string]::Join($newline + $newline, $parts)
 }
 
-function Write-CodexFiles([string]$ApiKey) {
+function Get-CatalogFile {
+  if (-not (Test-Path -LiteralPath $CodexHome)) {
+    New-Item -ItemType Directory -Path $CodexHome -Force | Out-Null
+  }
+  $temp = Join-Path $CodexHome (".models.json.tmp." + [Guid]::NewGuid().ToString("N"))
+  try {
+    Invoke-WebRequest -Uri $CatalogUrl -OutFile $temp -TimeoutSec 30 -UseBasicParsing -ErrorAction Stop
+    if ((Get-FileHash -LiteralPath $temp -Algorithm SHA256).Hash -ne $CatalogSha256) {
+      throw "模型目录校验失败，请重新运行安装命令。"
+    }
+    return $temp
+  } catch {
+    Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue
+    throw
+  }
+}
+
+function Write-CodexFiles([string]$ApiKey, [string]$CatalogTemp) {
   if (-not (Test-Path -LiteralPath $CodexHome)) {
     New-Item -ItemType Directory -Path $CodexHome -Force | Out-Null
   }
@@ -483,6 +504,8 @@ function Write-CodexFiles([string]$ApiKey) {
 
     Backup-IfExists $ConfigFile
     Backup-IfExists $AuthFile
+    Backup-IfExists $CatalogFile
+    Move-Item -LiteralPath $CatalogTemp -Destination $CatalogFile -Force
     Move-Item -LiteralPath $configTemp -Destination $ConfigFile -Force
     Move-Item -LiteralPath $authTemp -Destination $AuthFile -Force
   } finally {
@@ -493,7 +516,7 @@ function Write-CodexFiles([string]$ApiKey) {
 
 Say "欢迎使用 MyAutoAPI 中转站 Codex 一键配置脚本。"
 Say ""
-Say "本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml 和 auth.json。"
+Say "本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml、auth.json 和模型列表。"
 
 Show-WritePlan
 Say ""
@@ -502,8 +525,13 @@ Say ""
 
 $ApiKey = Get-CheckedApiKey
 
-$StopResult = Stop-RunningClients
-Write-CodexFiles -ApiKey $ApiKey
+$CatalogTemp = Get-CatalogFile
+try {
+  $StopResult = Stop-RunningClients
+  Write-CodexFiles -ApiKey $ApiKey -CatalogTemp $CatalogTemp
+} finally {
+  Remove-Item -LiteralPath $CatalogTemp -Force -ErrorAction SilentlyContinue
+}
 
 Say ""
 Say "配置已经完成，可以关闭 PowerShell 了。"

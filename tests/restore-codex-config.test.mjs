@@ -34,7 +34,8 @@ const powershellCommand = findPowerShell()
 const fixtures = [
   {
     name: 'clears the current installer config without changing features',
-    config: `model_provider = "OpenAI"
+    config: `model_catalog_json = "/home/user/.codex/myautoapi-five-models.json"
+model_provider = "OpenAI"
 model = "gpt-5.6-sol"
 review_model = "gpt-5.6-sol"
 model_reasoning_effort = "high"

@@ -48,12 +48,13 @@ Linux 使用本机已有 Node.js 16+，脚本不会自动安装依赖。模型�
 - API 地址：`https://api.myautoapi.com`
 - 默认模型 `gpt-6.2-sol`
 - 默认推理强度 `xhigh`（XHigh）
+- 模型列表 `gpt-6.1-terra`、`gpt-6.1-sol`、`gpt-6.2-sol`、`gpt-6.2-astra`、`gpt-6.3-astra`
 - provider：`OpenAI`
 - 旧会话兼容 provider 为 `myautoapi`，使用本次输入的 API Key
 - 协议：`responses`
 - 鉴权：`requires_openai_auth = true`，使用 `auth.json` 中的 API Key
 
-新配置写入上述接口、默认模型和推理强度字段。已有配置保留其它内容，但会清理旧 provider、根级复核模型/推理强度/沙盒/审批/网络字段、`model_catalog_json`、`profile` 和强制登录设置；旧文件有备份。`[features]`、`[windows]` 等其它段保留。重新接入后，需要国产模型时再次运行国产模型导入入口。脚本不替用户启用完全访问或额外功能。
+新配置写入上述接口、默认模型和推理强度字段，并下载校验五模型目录。已有配置保留其它内容，但会清理旧 provider、根级复核模型/推理强度/沙盒/审批/网络字段、旧的 `model_catalog_json`、`profile` 和强制登录设置；旧文件有备份。`[features]`、`[windows]` 等其它段保留。重新接入后，需要国产模型时再次运行国产模型导入入口。脚本不替用户启用完全访问或额外功能。
 
 ## 仓库结构
 

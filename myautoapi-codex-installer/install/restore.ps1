@@ -99,7 +99,7 @@ function Clear-CodexConfig {
       continue
     }
 
-    if ($inRoot -and $line -match '^[\t ]*(?:model_provider|model|review_model)[\t ]*=') {
+    if ($inRoot -and ($line -match '^[\t ]*(?:model_provider|model|review_model)[\t ]*=' -or ($line -match '^[\t ]*model_catalog_json[\t ]*=' -and $line -match 'myautoapi-five-models\.json'))) {
       $removedRoot = $true
       $skipValue = $multiline -ne ''
       continue
