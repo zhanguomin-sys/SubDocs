@@ -390,7 +390,8 @@ function Remove-BlankEnds([System.Collections.Generic.List[string]]$Lines) {
 }
 
 # 导入时 config.toml 写入 model_provider、model、model_reasoning_effort，以及作为第一个段的
-# [model_providers.OpenAI]。删掉的内容：开头的 review_model、以前版本写的完全访问和沙箱
+# [model_providers.OpenAI]，并写入旧会话使用的 [model_providers.myautoapi]。
+# 删掉的内容：开头的 review_model、以前版本写的完全访问和沙箱
 # 设置、推理强度、国产模型列表 model_catalog_json（重新接入后国产模型照旧要再导入）、
 # profile（会盖过 model 的设置）、会让 Key 不生效的登录设置 forced_login_method 和
 # cli_auth_credentials_store；所有接口段 [model_providers.*]，包括写成
@@ -453,6 +454,9 @@ function Get-CodexConfig([string]$Old) {
   $parts = New-Object System.Collections.Generic.List[string]
   $parts.Add([string]::Join($newline, $head))
   $parts.Add($provider.Replace("`n", $newline))
+  # 旧会话按 provider ID 恢复，两个 ID 都使用本次写入的 API Key。
+  $legacyProvider = $provider.Replace('[model_providers.OpenAI]', '[model_providers.myautoapi]').Replace('name = "OpenAI"', 'name = "MyAutoAPI"')
+  $parts.Add($legacyProvider.Replace("`n", $newline))
   if ($tableLines.Count -gt 0) { $parts.Add([string]::Join($newline, $tableLines)) }
   return [string]::Join($newline + $newline, $parts)
 }

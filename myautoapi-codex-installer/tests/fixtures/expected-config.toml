@@ -7,3 +7,9 @@ name = "OpenAI"
 base_url = "https://api.myautoapi.com"
 wire_api = "responses"
 requires_openai_auth = true
+
+[model_providers.myautoapi]
+name = "MyAutoAPI"
+base_url = "https://api.myautoapi.com"
+wire_api = "responses"
+requires_openai_auth = true

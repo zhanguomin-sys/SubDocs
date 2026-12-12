@@ -49,6 +49,7 @@ Linux 使用本机已有 Node.js 16+，脚本不会自动安装依赖。模型�
 - 默认模型 `gpt-6.2-sol`
 - 默认推理强度 `xhigh`（XHigh）
 - provider：`OpenAI`
+- 旧会话兼容 provider 为 `myautoapi`，使用本次输入的 API Key
 - 协议：`responses`
 - 鉴权：`requires_openai_auth = true`，使用 `auth.json` 中的 API Key
 

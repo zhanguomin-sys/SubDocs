@@ -528,7 +528,8 @@ obtain_api_key() {
 }
 
 # 导入时 config.toml 写入 model_provider、model、model_reasoning_effort，以及作为第一个段的
-# [model_providers.OpenAI]。删掉的内容：开头的 review_model、以前版本写的完全访问和沙箱
+# [model_providers.OpenAI]，并写入旧会话使用的 [model_providers.myautoapi]。
+# 删掉的内容：开头的 review_model、以前版本写的完全访问和沙箱
 # 设置、推理强度、国产模型列表 model_catalog_json（重新接入后国产模型照旧要再导入）、
 # profile（会盖过 model 的设置）、会让 Key 不生效的登录设置 forced_login_method 和
 # cli_auth_credentials_store；所有接口段 [model_providers.*]，包括写成
@@ -666,6 +667,8 @@ codex_config() {
       out = "model_provider = \"OpenAI\"" newline "model = \"" model "\"" newline "model_reasoning_effort = \"" reasoning_effort "\""
       for (i = root_start; i <= root_end; i++) out = out newline root[i]
       out = out newline newline "[model_providers.OpenAI]" newline "name = \"OpenAI\"" newline "base_url = \"" base_url "\"" newline "wire_api = \"responses\"" newline "requires_openai_auth = true"
+      # 旧会话按 provider ID 恢复，两个 ID 都使用本次写入的 API Key。
+      out = out newline newline "[model_providers.myautoapi]" newline "name = \"MyAutoAPI\"" newline "base_url = \"" base_url "\"" newline "wire_api = \"responses\"" newline "requires_openai_auth = true"
       if (table_start <= table_end) {
         out = out newline newline table[table_start]
         for (i = table_start + 1; i <= table_end; i++) out = out newline table[i]

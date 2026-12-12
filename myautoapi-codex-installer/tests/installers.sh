@@ -535,7 +535,7 @@ for runner in run_shell_script run_powershell_script; do
   fi
   scenario_dir="$TEST_ROOT/defaults-$runner"
   mkdir -p "$scenario_dir/.codex"
-  printf '%s\n' 'model = "gpt-6.1-sol"' '"model_reasoning_effort" = "low"' '[mcp_servers.example]' 'command = "example"' > "$scenario_dir/.codex/config.toml"
+  printf '%s\n' 'model_provider = "myautoapi"' 'model = "gpt-6.1-sol"' '"model_reasoning_effort" = "low"' '[model_providers.myautoapi]' 'name = "Old MyAutoAPI"' 'base_url = "https://old.example.invalid"' 'env_key = "OLD_API_KEY"' 'requires_openai_auth = false' '[mcp_servers.example]' 'command = "example"' > "$scenario_dir/.codex/config.toml"
   if MYAUTOAPI_KEY='sk-env-usable-0123456789abcdef' "$runner" "$scenario_dir" '' "$scenario_dir/output.txt" &&
      grep -Fxq 'model = "gpt-6.2-sol"' "$scenario_dir/.codex/config.toml" &&
      grep -Fxq 'model_reasoning_effort = "xhigh"' "$scenario_dir/.codex/config.toml" &&
@@ -545,6 +545,18 @@ for runner in run_shell_script run_powershell_script; do
     pass "$runner 将旧模型和推理强度更新为 gpt-6.2-sol 和 xhigh，并保留 MCP"
   else
     fail "$runner 将旧模型和推理强度更新为 gpt-6.2-sol 和 xhigh，并保留 MCP"
+  fi
+  if python3 -c 'import sys, tomllib; config = tomllib.load(open(sys.argv[1], "rb")); providers = config["model_providers"]; assert providers["myautoapi"] == dict(providers["OpenAI"], name="MyAutoAPI"); assert providers["myautoapi"]["requires_openai_auth"] is True; assert "env_key" not in providers["myautoapi"]' "$scenario_dir/.codex/config.toml"; then
+    pass "$runner 恢复旧会话的 myautoapi provider，并使用本次输入的密钥"
+  else
+    fail "$runner 恢复旧会话的 myautoapi provider，并使用本次输入的密钥"
+  fi
+  cp "$scenario_dir/.codex/config.toml" "$scenario_dir/first-config.toml"
+  if MYAUTOAPI_KEY='sk-env-usable-0123456789abcdef' "$runner" "$scenario_dir" '' "$scenario_dir/repeated-output.txt" &&
+     cmp -s "$scenario_dir/first-config.toml" "$scenario_dir/.codex/config.toml"; then
+    pass "$runner 重复安装保留两个 provider，配置逐字节一致"
+  else
+    fail "$runner 重复安装保留两个 provider，配置逐字节一致"
   fi
 done
 

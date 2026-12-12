@@ -22,6 +22,7 @@ for (const [name, path, sourcePath] of installers) {
     assert.match(installer, /(?:CodexModel|CODEX_MODEL)\s*=\s*"gpt-6\.2-sol"/)
     assert.match(installer, /(?:CodexReasoningEffort|CODEX_REASONING_EFFORT)\s*=\s*"xhigh"/)
     assert.match(installer, /requires_openai_auth = true/)
+    assert.match(installer, /\[model_providers\.myautoapi\]/)
     assert.doesNotMatch(installer, /x-openai-actor-authorization|local-image-extension/)
   })
 
