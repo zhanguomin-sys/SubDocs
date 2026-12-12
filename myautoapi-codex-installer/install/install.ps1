@@ -1,7 +1,8 @@
 $ErrorActionPreference = "Stop"
 
 $CodexBaseUrl = "https://api.myautoapi.com"
-$CodexModel = "gpt-6.1-sol"
+$CodexModel = "gpt-6.2-sol"
+$CodexReasoningEffort = "xhigh"
 $UsageUrl = "$CodexBaseUrl/v1/usage"
 
 $CodexHome = Join-Path $HOME ".codex"
@@ -388,16 +389,16 @@ function Remove-BlankEnds([System.Collections.Generic.List[string]]$Lines) {
   while ($Lines.Count -gt 0 -and $Lines[$Lines.Count - 1].Trim($blank) -eq '') { $Lines.RemoveAt($Lines.Count - 1) }
 }
 
-# 导入时 config.toml 只写中转站这几行：开头的 model_provider、model，以及作为第一个段的
+# 导入时 config.toml 写入 model_provider、model、model_reasoning_effort，以及作为第一个段的
 # [model_providers.OpenAI]。删掉的内容：开头的 review_model、以前版本写的完全访问和沙箱
 # 设置、推理强度、国产模型列表 model_catalog_json（重新接入后国产模型照旧要再导入）、
 # profile（会盖过 model 的设置）、会让 Key 不生效的登录设置 forced_login_method 和
 # cli_auth_credentials_store；所有接口段 [model_providers.*]，包括写成
 # model_providers.xx = 或 {…} 形式的。其它内容原样保留（包括 Codex App 设置沙箱时写的
 # [windows]），旧文件另有备份。取舍见 quick-connect/取舍记录.md。
-# 与快速接入助手 connect/codexfiles.go 的 ConfigFor 逐字节一致。
+# 与 install.sh 使用相同的默认模型、推理强度和配置转换规则。
 function Get-CodexConfig([string]$Old) {
-  $root = "model_provider = `"OpenAI`"`nmodel = `"$CodexModel`""
+  $root = "model_provider = `"OpenAI`"`nmodel = `"$CodexModel`"`nmodel_reasoning_effort = `"$CodexReasoningEffort`""
   $provider = "[model_providers.OpenAI]`nname = `"OpenAI`"`nbase_url = `"$CodexBaseUrl`"`nwire_api = `"responses`"`nrequires_openai_auth = true"
   if ($Old.StartsWith([string][char]0xFEFF, [System.StringComparison]::Ordinal)) { $Old = $Old.Substring(1) }
   $newline = if ($Old.Contains("`r`n")) { "`r`n" } else { "`n" }

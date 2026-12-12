@@ -326,11 +326,11 @@ else
 fi
 
 if [ -f "$new_home/.codex/config.toml" ]; then
-  # 与快速接入助手、install.ps1 比对的是同一份期望文件：只有中转站这几行。
+  # 比对安装脚本生成的接口、默认模型和推理强度。
   if cmp -s "$new_home/.codex/config.toml" "$ROOT_DIR/tests/fixtures/expected-config.toml"; then
-    pass "没有旧文件时 config.toml 只写中转站接口和默认模型 gpt-6.1-sol，与助手逐字节一致"
+    pass "没有旧文件时 config.toml 写入中转站接口、gpt-6.2-sol 和 xhigh"
   else
-    fail "没有旧文件时 config.toml 只写中转站接口和默认模型 gpt-6.1-sol，与助手逐字节一致"
+    fail "没有旧文件时 config.toml 写入中转站接口、gpt-6.2-sol 和 xhigh"
     cat "$new_home/.codex/config.toml"
   fi
 
@@ -528,6 +528,25 @@ run_powershell_script() {
     POWERSHELL_TELEMETRY_OPTOUT=1 POWERSHELL_UPDATECHECK=Off MYAUTOAPI_TEST_SCRIPT="$POWERSHELL_SCRIPT" \
     "$POWERSHELL_BIN" -NoLogo -NoProfile -Command "$POWERSHELL_PRELUDE" > "$output_file" 2>&1
 }
+
+for runner in run_shell_script run_powershell_script; do
+  if [ "$runner" = run_powershell_script ] && [ -z "$POWERSHELL_BIN" ]; then
+    continue
+  fi
+  scenario_dir="$TEST_ROOT/defaults-$runner"
+  mkdir -p "$scenario_dir/.codex"
+  printf '%s\n' 'model = "gpt-6.1-sol"' '"model_reasoning_effort" = "low"' '[mcp_servers.example]' 'command = "example"' > "$scenario_dir/.codex/config.toml"
+  if MYAUTOAPI_KEY='sk-env-usable-0123456789abcdef' "$runner" "$scenario_dir" '' "$scenario_dir/output.txt" &&
+     grep -Fxq 'model = "gpt-6.2-sol"' "$scenario_dir/.codex/config.toml" &&
+     grep -Fxq 'model_reasoning_effort = "xhigh"' "$scenario_dir/.codex/config.toml" &&
+     ! grep -Fq '"model_reasoning_effort" = "low"' "$scenario_dir/.codex/config.toml" &&
+     grep -Fxq '[mcp_servers.example]' "$scenario_dir/.codex/config.toml" &&
+     grep -Fxq 'command = "example"' "$scenario_dir/.codex/config.toml"; then
+    pass "$runner 将旧模型和推理强度更新为 gpt-6.2-sol 和 xhigh，并保留 MCP"
+  else
+    fail "$runner 将旧模型和推理强度更新为 gpt-6.2-sol 和 xhigh，并保留 MCP"
+  fi
+done
 
 KEY_CASE=0
 check_key_case() {

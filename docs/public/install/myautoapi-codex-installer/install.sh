@@ -2,7 +2,8 @@
 set -euo pipefail
 
 CODEX_BASE_URL="https://api.myautoapi.com"
-CODEX_MODEL="gpt-6.1-sol"
+CODEX_MODEL="gpt-6.2-sol"
+CODEX_REASONING_EFFORT="xhigh"
 CODEX_HOME="$HOME/.codex"
 CONFIG_FILE="$CODEX_HOME/config.toml"
 AUTH_FILE="$CODEX_HOME/auth.json"
@@ -526,17 +527,17 @@ obtain_api_key() {
   done
 }
 
-# 导入时 config.toml 只写中转站这几行：开头的 model_provider、model，以及作为第一个段的
+# 导入时 config.toml 写入 model_provider、model、model_reasoning_effort，以及作为第一个段的
 # [model_providers.OpenAI]。删掉的内容：开头的 review_model、以前版本写的完全访问和沙箱
 # 设置、推理强度、国产模型列表 model_catalog_json（重新接入后国产模型照旧要再导入）、
 # profile（会盖过 model 的设置）、会让 Key 不生效的登录设置 forced_login_method 和
 # cli_auth_credentials_store；所有接口段 [model_providers.*]，包括写成
 # model_providers.xx = 或 {…} 形式的。其它内容原样保留（包括 Codex App 设置沙箱时写的
 # [windows]），旧文件另有备份。取舍见 quick-connect/取舍记录.md。
-# 与快速接入助手 connect/codexfiles.go 的 ConfigFor、install/codex.ps1 逐字节一致。
+# 与 install.ps1 使用相同的默认模型、推理强度和配置转换规则。
 # 按字节处理（LC_ALL=C），各系统的 awk 结果相同。
 codex_config() {
-  LC_ALL=C awk -v model="$CODEX_MODEL" -v base_url="$CODEX_BASE_URL" '
+  LC_ALL=C awk -v model="$CODEX_MODEL" -v reasoning_effort="$CODEX_REASONING_EFFORT" -v base_url="$CODEX_BASE_URL" '
     # 跟踪 TOML 多行字符串和数组、行内表的括号，字符串里的内容不会被当成表或键。
     # multiline 是这一行结束时还没关上的 """ 或 \047\047\047，depth 加上这一行打开减去
     # 关上的 [ { 个数；注释和单行字符串整段跳过，里面的引号和括号不算。
@@ -662,7 +663,7 @@ codex_config() {
       table_end = table_count
       while (table_end >= table_start && table[table_end] ~ /^[ \t]*$/) table_end--
 
-      out = "model_provider = \"OpenAI\"" newline "model = \"" model "\""
+      out = "model_provider = \"OpenAI\"" newline "model = \"" model "\"" newline "model_reasoning_effort = \"" reasoning_effort "\""
       for (i = root_start; i <= root_end; i++) out = out newline root[i]
       out = out newline newline "[model_providers.OpenAI]" newline "name = \"OpenAI\"" newline "base_url = \"" base_url "\"" newline "wire_api = \"responses\"" newline "requires_openai_auth = true"
       if (table_start <= table_end) {

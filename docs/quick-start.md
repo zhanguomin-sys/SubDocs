@@ -6,6 +6,8 @@ title: 快速开始
 
 第一次使用 Windows 版 Codex App 时，按下面步骤配置。配置完成后，Codex 会通过 MyAutoAPI 使用 AI 模型。
 
+Windows 和 Mac / Linux 脚本默认配置 `gpt-6.2-sol`，推理强度为 `xhigh`（XHigh）。
+
 开始前确认：
 
 - 已安装 ChatGPT / Codex App；还没安装先看 [Codex 接入](/codex/)。
