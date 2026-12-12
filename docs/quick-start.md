@@ -93,7 +93,7 @@ curl -fsSL https://docs.myautoapi.com/install/myautoapi-codex-installer/install.
 
 脚本开源，完全公开，绝对无任何问题。
 
-这个脚本下载并校验模型列表，关闭正在运行的 ChatGPT 软件和 Codex，然后写入配置。不会修改系统设置，也不会安装或改动其他软件。不放心就用下面的 CC Switch 或手动配置。
+这个脚本下载并校验模型列表，关闭正在运行的 ChatGPT 软件和 Codex，然后写入配置。Windows 脚本还会将密钥保存到当前用户的 `MYAUTOAPI_CODEX_KEY`，供原有 Windows 接入助手读取。
 
 | 文件 | 作用 |
 | --- | --- |

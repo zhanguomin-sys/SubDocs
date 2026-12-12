@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 
 const installers = [
@@ -64,5 +67,89 @@ test('published catalog and installer checksums contain exactly the requested mo
     assert.ok(installer.includes(name))
     assert.ok(installer.includes(hash))
     assert.ok(installer.includes('model_catalog_json'))
+  }
+})
+
+test('Windows installer shares the assistant credential and keeps both provider IDs', {
+  skip: process.platform !== 'win32',
+}, async () => {
+  const home = await mkdtemp(join(tmpdir(), 'myautoapi-install-test-'))
+  const installer = await readFile(installers[1][1], 'utf8')
+  const catalog = await readFile(new URL('../myautoapi-codex-installer/install/models.json', import.meta.url))
+  const installerPath = join(home, 'install.ps1')
+  const scriptPath = join(home, 'test.ps1')
+  const catalogPath = join(home, 'models.json')
+  const testKeyVariable = 'MYAUTOAPI_INSTALL_TEST_' + createHash('sha256').update(home).digest('hex')
+  const testKey = 'sk-synthetic-windows-test'
+
+  assert.match(installer, /\$AssistantKeyVariable = "MYAUTOAPI_CODEX_KEY"/)
+  const harness = String.raw`
+$ErrorActionPreference = 'Stop'
+function Start-Sleep { }
+function Get-Process { }
+function Invoke-WebRequest {
+  [CmdletBinding()] param($Uri, $Headers, $TimeoutSec, [switch]$UseBasicParsing, $OutFile)
+  if ($OutFile) {
+    Copy-Item -LiteralPath $env:MYAUTOAPI_TEST_CATALOG -Destination $OutFile
+    return
+  }
+  if ($Uri -ne 'https://api.myautoapi.com/v1/usage' -or $Headers.Authorization -ne "Bearer $expected") {
+    throw 'Unexpected gateway request'
+  }
+  $script:validated = $true
+  return @{StatusCode = 200; Content = '{"isValid":true}'}
+}
+$keyName = $env:MYAUTOAPI_TEST_KEY_NAME
+$expected = $env:MYAUTOAPI_KEY
+try {
+  . $env:MYAUTOAPI_TEST_INSTALLER
+  if (-not $script:validated) { throw 'Gateway validation was not called with the test key' }
+  if ([Environment]::GetEnvironmentVariable($keyName, 'User') -cne $expected) { throw 'Assistant key was not persisted' }
+  if ([Environment]::GetEnvironmentVariable($keyName, 'Process') -cne $expected) { throw 'Current terminal key was not updated' }
+} finally {
+  [Environment]::SetEnvironmentVariable($keyName, $null, 'User')
+}
+`
+  try {
+    const codexHome = join(home, '.codex')
+    await mkdir(codexHome)
+    await Promise.all([
+      writeFile(installerPath, '\ufeff' + installer.replace('MYAUTOAPI_CODEX_KEY', testKeyVariable)),
+      writeFile(scriptPath, harness),
+      writeFile(catalogPath, catalog),
+      writeFile(join(codexHome, 'config.toml'), [
+        'model_provider = "OpenAI"',
+        '[model_providers.myautoapi]',
+        'base_url = "https://api.myautoapi.com"',
+        'requires_openai_auth = true',
+        '[mcp_servers.example]',
+        'command = "example"',
+      ].join('\n')),
+    ])
+    execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath], {
+      timeout: 60000,
+      env: {
+        ...process.env,
+        USERPROFILE: home,
+        PSModulePath: join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'Modules'),
+        MYAUTOAPI_KEY: testKey,
+        MYAUTOAPI_TEST_KEY_NAME: testKeyVariable,
+        MYAUTOAPI_TEST_INSTALLER: installerPath,
+        MYAUTOAPI_TEST_CATALOG: catalogPath,
+      },
+    })
+    const config = await readFile(join(codexHome, 'config.toml'), 'utf8')
+    assert.match(config, /^model_provider = "myautoapi"$/m)
+    assert.match(config, /^model = "gpt-6\.2-sol"$/m)
+    assert.match(config, /^model_reasoning_effort = "xhigh"$/m)
+    assert.match(config, new RegExp(
+      `\\[model_providers\\.myautoapi\\]\\s+name = "MyAutoAPI"\\s+base_url = "https://api\\.myautoapi\\.com/v1"\\s+wire_api = "responses"\\s+env_key = "${testKeyVariable}"\\s+requires_openai_auth = false`,
+    ))
+    assert.match(config, /\[model_providers\.OpenAI\][^\[]*requires_openai_auth = true/)
+    assert.match(config, /\[mcp_servers\.example\]\s+command = "example"/)
+    assert.equal(JSON.parse(await readFile(join(codexHome, 'auth.json'), 'utf8')).OPENAI_API_KEY, testKey)
+    assert.deepEqual(await readFile(join(codexHome, 'myautoapi-five-models.json')), catalog)
+  } finally {
+    await rm(home, { recursive: true, force: true })
   }
 })

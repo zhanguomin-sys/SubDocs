@@ -11,6 +11,8 @@ $CodexHome = Join-Path $HOME ".codex"
 $ConfigFile = Join-Path $CodexHome "config.toml"
 $AuthFile = Join-Path $CodexHome "auth.json"
 $CatalogFile = Join-Path $CodexHome "myautoapi-five-models.json"
+$AssistantKeyVariable = "MYAUTOAPI_CODEX_KEY"
+$UseAssistantKey = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
 
 function Say([string]$Message) {
   Write-Host $Message
@@ -29,6 +31,7 @@ function Backup-IfExists([string]$Path) {
       $suffix += 1
     }
     Copy-Item -LiteralPath $Path -Destination $backup
+    return $backup
   }
 }
 
@@ -392,19 +395,24 @@ function Remove-BlankEnds([System.Collections.Generic.List[string]]$Lines) {
   while ($Lines.Count -gt 0 -and $Lines[$Lines.Count - 1].Trim($blank) -eq '') { $Lines.RemoveAt($Lines.Count - 1) }
 }
 
-# 导入时 config.toml 写入 model_provider、model、model_reasoning_effort，以及作为第一个段的
-# [model_providers.OpenAI]，并写入旧会话使用的 [model_providers.myautoapi]。
+# Windows 使用接入助手的 myautoapi provider 和用户环境变量。OpenAI provider 留给已有会话。
 # 删掉的内容：开头的 review_model、以前版本写的完全访问和沙箱
 # 设置、推理强度、旧的 model_catalog_json（重新接入后国产模型照旧要再导入）、
 # profile（会盖过 model 的设置）、会让 Key 不生效的登录设置 forced_login_method 和
 # cli_auth_credentials_store；所有接口段 [model_providers.*]，包括写成
 # model_providers.xx = 或 {…} 形式的。其它内容原样保留（包括 Codex App 设置沙箱时写的
 # [windows]），旧文件另有备份。取舍见 quick-connect/取舍记录.md。
-# 与 install.sh 使用相同的默认模型、推理强度和配置转换规则。
+# 与 install.sh 使用相同的默认模型、推理强度和模型目录。
 function Get-CodexConfig([string]$Old) {
   $escapedCatalog = ConvertTo-JsonText $CatalogFile
-  $root = "model_provider = `"OpenAI`"`nmodel = `"$CodexModel`"`nmodel_reasoning_effort = `"$CodexReasoningEffort`"`nmodel_catalog_json = `"$escapedCatalog`""
-  $provider = "[model_providers.OpenAI]`nname = `"OpenAI`"`nbase_url = `"$CodexBaseUrl`"`nwire_api = `"responses`"`nrequires_openai_auth = true"
+  $providerId = if ($UseAssistantKey) { "myautoapi" } else { "OpenAI" }
+  $root = "model_provider = `"$providerId`"`nmodel = `"$CodexModel`"`nmodel_reasoning_effort = `"$CodexReasoningEffort`"`nmodel_catalog_json = `"$escapedCatalog`""
+  $openAIProvider = "[model_providers.OpenAI]`nname = `"OpenAI`"`nbase_url = `"$CodexBaseUrl`"`nwire_api = `"responses`"`nrequires_openai_auth = true"
+  $myAutoApiProvider = if ($UseAssistantKey) {
+    "[model_providers.myautoapi]`nname = `"MyAutoAPI`"`nbase_url = `"$CodexBaseUrl/v1`"`nwire_api = `"responses`"`nenv_key = `"$AssistantKeyVariable`"`nrequires_openai_auth = false"
+  } else {
+    $openAIProvider.Replace('[model_providers.OpenAI]', '[model_providers.myautoapi]').Replace('name = "OpenAI"', 'name = "MyAutoAPI"')
+  }
   if ($Old.StartsWith([string][char]0xFEFF, [System.StringComparison]::Ordinal)) { $Old = $Old.Substring(1) }
   $newline = if ($Old.Contains("`r`n")) { "`r`n" } else { "`n" }
   # 表头按 TOML 键名写法识别：裸键、带转义的 "…"、'…'，用点连接；引号里的 ] 不算表头结束。
@@ -457,10 +465,8 @@ function Get-CodexConfig([string]$Old) {
   $head.AddRange($rootLines)
   $parts = New-Object System.Collections.Generic.List[string]
   $parts.Add([string]::Join($newline, $head))
-  $parts.Add($provider.Replace("`n", $newline))
-  # 旧会话按 provider ID 恢复，两个 ID 都使用本次写入的 API Key。
-  $legacyProvider = $provider.Replace('[model_providers.OpenAI]', '[model_providers.myautoapi]').Replace('name = "OpenAI"', 'name = "MyAutoAPI"')
-  $parts.Add($legacyProvider.Replace("`n", $newline))
+  $parts.Add($openAIProvider.Replace("`n", $newline))
+  $parts.Add($myAutoApiProvider.Replace("`n", $newline))
   if ($tableLines.Count -gt 0) { $parts.Add([string]::Join($newline, $tableLines)) }
   return [string]::Join($newline + $newline, $parts)
 }
@@ -502,12 +508,35 @@ function Write-CodexFiles([string]$ApiKey, [string]$CatalogTemp) {
     Write-Utf8NoBom -Path $configTemp -Content $content
     Write-Utf8NoBom -Path $authTemp -Content ($json + "`n")
 
-    Backup-IfExists $ConfigFile
-    Backup-IfExists $AuthFile
-    Backup-IfExists $CatalogFile
+    Backup-IfExists $ConfigFile | Out-Null
+    $authBackup = Backup-IfExists $AuthFile
+    Backup-IfExists $CatalogFile | Out-Null
     Move-Item -LiteralPath $CatalogTemp -Destination $CatalogFile -Force
-    Move-Item -LiteralPath $configTemp -Destination $ConfigFile -Force
-    Move-Item -LiteralPath $authTemp -Destination $AuthFile -Force
+    if ($UseAssistantKey) {
+      $previousUserKey = [Environment]::GetEnvironmentVariable($AssistantKeyVariable, "User")
+      [Environment]::SetEnvironmentVariable($AssistantKeyVariable, $ApiKey, "User")
+    }
+    $authUpdated = $false
+    try {
+      Move-Item -LiteralPath $authTemp -Destination $AuthFile -Force
+      $authUpdated = $true
+      Move-Item -LiteralPath $configTemp -Destination $ConfigFile -Force
+    } catch {
+      if ($UseAssistantKey) {
+        [Environment]::SetEnvironmentVariable($AssistantKeyVariable, $previousUserKey, "User")
+      }
+      if ($authUpdated) {
+        if ($authBackup) {
+          Copy-Item -LiteralPath $authBackup -Destination $AuthFile -Force
+        } else {
+          Remove-Item -LiteralPath $AuthFile -Force
+        }
+      }
+      throw
+    }
+    if ($UseAssistantKey) {
+      [Environment]::SetEnvironmentVariable($AssistantKeyVariable, $ApiKey, "Process")
+    }
   } finally {
     Remove-Item -LiteralPath $configTemp -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $authTemp -Force -ErrorAction SilentlyContinue
@@ -517,6 +546,9 @@ function Write-CodexFiles([string]$ApiKey, [string]$CatalogTemp) {
 Say "欢迎使用 MyAutoAPI 中转站 Codex 一键配置脚本。"
 Say ""
 Say "本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml、auth.json 和模型列表。"
+if ($UseAssistantKey) {
+  Say "Windows 版会同时保存接入助手共用的用户密钥。"
+}
 
 Show-WritePlan
 Say ""

@@ -229,8 +229,8 @@ assert_contains "$SHELL_SCRIPT" 'CODEX_HOME="$HOME/.codex"' "Shell 固定使用�
 assert_not_contains "$SHELL_SCRIPT" 'CODEX_HOME="${CODEX_HOME:-' "Shell 不处理自定义 CODEX_HOME"
 assert_contains "$SHELL_SCRIPT" 'model_provider = \"OpenAI\"' "Shell provider 与网站配置一致"
 assert_contains "$SHELL_SCRIPT" '[model_providers.OpenAI]' "Shell provider 表名与选择值一致"
-assert_contains "$POWERSHELL_SCRIPT" 'model_provider = `"OpenAI`"' "PowerShell provider 与网站配置一致"
-assert_contains "$POWERSHELL_SCRIPT" '[model_providers.OpenAI]' "PowerShell provider 表名与选择值一致"
+assert_contains "$POWERSHELL_SCRIPT" '[model_providers.OpenAI]' "PowerShell 保留 OpenAI 旧会话"
+assert_contains "$POWERSHELL_SCRIPT" '[model_providers.myautoapi]' "PowerShell 保留接入助手的 myautoapi 入口"
 assert_contains "$SHELL_SCRIPT" 'requires_openai_auth = true' "Shell 使用 auth.json 中的 API Key 鉴权"
 assert_contains "$POWERSHELL_SCRIPT" 'requires_openai_auth = true' "PowerShell 使用 auth.json 中的 API Key 鉴权"
 assert_not_contains "$SHELL_SCRIPT" 'x-openai-actor-authorization' "Shell 不写入生图请求头"
@@ -549,7 +549,11 @@ POWERSHELL_PRELUDE='function Start-Sleep { }
 function Get-Process { }
 function Stop-Process { }
 function Invoke-WebRequest {
-  [CmdletBinding()] param([string]$Uri, [hashtable]$Headers, [int]$TimeoutSec, [switch]$UseBasicParsing)
+  [CmdletBinding()] param([string]$Uri, [hashtable]$Headers, [int]$TimeoutSec, [switch]$UseBasicParsing, [string]$OutFile)
+  if ($OutFile -and $Uri.StartsWith("https://docs.myautoapi.com/install/myautoapi-codex-installer/myautoapi-models-")) {
+    Copy-Item -LiteralPath $env:MYAUTOAPI_TEST_CATALOG -Destination $OutFile
+    return
+  }
   $Uri = $Uri.Replace("https://api.myautoapi.com", $env:MYAUTOAPI_TEST_SERVER)
   if (-not $env:MYAUTOAPI_TEST_SERVER -or $Uri.Contains("api.myautoapi.com")) { throw "network down" }
   if ($env:MYAUTOAPI_TEST_SHORT_TIMEOUT) { $TimeoutSec = 1 }
