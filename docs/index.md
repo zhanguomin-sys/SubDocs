@@ -6,18 +6,18 @@ outline: false
 
 # MyAutoAPI.com 中转站教程
 
-MyAutoAPI 中转站让 Codex 使用 AI 模型，并支持在对话中生成、修改图片。Windows 用户可用 [接入助手](/quick-connect)，也可以选择“快速开始”或“CC Switch 接入”。接入后可安装生图工具、导入国产模型。
+Windows 和 macOS 用户可以[下载接入助手](/quick-connect)，同时配置 Codex 和生图工具，也可单独接入 Claude 或 Antigravity。Linux 用户请看[终端接入](/quick-start#terminal)。
 
 <div class="home-entry-grid">
   <a class="home-entry home-entry--main" href="/quick-start">
     <span>1. 新手入口</span>
     <strong>快速开始</strong>
-    <p>按教程配置 Codex，发送第一条消息。</p>
+    <p>用接入助手或终端配置 Codex，发送第一条消息。</p>
   </a>
   <a class="home-entry home-entry--switch" href="/codex-cc-switch">
     <span>2. 图形化接入</span>
     <strong>CC Switch 接入</strong>
-    <p>不想运行脚本时，用图形工具导入 Codex 配置。</p>
+    <p>在 MyAutoAPI 和官方账号配置之间切换。</p>
   </a>
   <a class="home-entry home-entry--image" href="/image-video-group-image">
     <span>3. 在 Codex 中生图</span>

@@ -6,7 +6,7 @@ sidebarTitle: Kimi Code
 
 Kimi Code 是月之暗面推出的编程 Agent，能读取本机项目、修改文件和执行任务，在浏览器界面里处理代码工作。本文在 Windows 上安装 Kimi Code，运行 `kimi web` 后在网页里接入 MyAutoAPI 的 `kimi-k3`；不用手动改文件，配置自动保存到 `C:\Users\你的用户名\.kimi-code\config.toml`。
 
-需要一个 **Kimi 分组** 的 MyAutoAPI API Key，创建方法看 [快速开始](/quick-start)。
+需要一个 **Kimi 分组** 的 MyAutoAPI API Key，创建方法看[准备 API 密钥](/quick-start#key)。
 
 ## 1. 安装 Kimi Code
 

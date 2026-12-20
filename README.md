@@ -2,7 +2,7 @@
 
 MyAutoAPI 中转站的接入教程与工具下载站，使用 VitePress 构建。
 
-2026-11-21 同步 Gemini 和 GPT-6.2 价格文档，更新国产模型导入脚本 1.0.3，发布 Windows 接入助手 1.2.2 和生图工具 0.9.7。价格、分组和 DeepSeek 1017 模型 ID 按本站配置。详见 [同步记录](UPSTREAM-SYNC.md)。
+当前工作树包含 [Windows 和 macOS 接入助手](docs/quick-connect.md)与[异步生图工具](docs/image-video-group-image.md)。线上版本以公开清单为准。历史同步见[同步记录](UPSTREAM-SYNC.md)。
 
 - 文档：<https://docs.myautoapi.com>
 - 中转站：<https://myautoapi.com>
@@ -32,9 +32,7 @@ Cloudflare Pages 的构建命令为 `npm run docs:build`，产物目录为 `docs
 | --- | --- | --- |
 | Codex 一键配置 | `myautoapi-codex-installer/` | `docs/public/install/myautoapi-codex-installer/` |
 | Codex 国产模型导入 | `myautoapi-codex-installer/codex-domestic-models/` | `docs/public/install/codex-models.ps1`、`codex-models.sh` |
-| 图片生成工具 V0.9.7 | `myautoapi-imagines-tool/` | `docs/public/install/myautoapi-imagines-tool/` |
-| Windows 接入助手 V1.2.2 | `myautoapi-codex-installer/quick-connect/` | `docs/public/download/` |
+| 终端生图工具 v0.13.0 | `myautoapi-imagines-tool/release/` | `docs/public/install/myautoapi-imagines-tool/` |
+| 接入助手 | Windows x64 v1.3.12、macOS Universal 2 v1.3.13 内测 | `docs/public/download/` |
 
-图片工具发布文件包含 Windows x64、macOS Intel、macOS Apple Silicon 和 Linux x64 原生程序、`SHA256SUMS` 和 `latest.json`。用户的安装入口和 `current/` 下载地址不带版本号。
-
-当前图片工具使用上游 V0.9.7 原生程序，经 `myautoapi-imagines-tool/release/port_upstream.py` 迁移至本站域名。来源和哈希记录在 `myautoapi-imagines-tool/release/upstream-port.json`，本次独立归档在 `releases/v0.9.7-upstream-af1c363/`。普通升级沿用已保存的画图 Key。详见 [图片工具维护说明](myautoapi-imagines-tool/README.md)。
+终端版覆盖 Windows x64、Linux x64 和两种 Mac 架构。稳定安装入口、版本清单和 `current/` 需与新版本归档一起更新。助手下载卡片从各自 JSON 清单读取版本、文件名和大小。具体来源、验证和回退见[发布说明](DEPLOYMENT.md)。

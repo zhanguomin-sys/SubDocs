@@ -1,14 +1,28 @@
 ---
 title: 安装生图工具
+description: 通过接入助手或终端在 Codex 中安装 MyAutoAPI 生图工具，使用 GPT Image 或 Nano Banana 异步生成和修改图片。
 ---
 
 # 安装生图工具
 
-MyAutoAPI 中转站生图工具适合在 Codex 中直接制作图片、修改产品图或生成 GIF 动图：说出要求后，结果直接显示在对话中。当前版本为 **V0.9.11**，支持从 V0.9.7 升级。批量任务随图片返回逐张保存，并显示完成数量。安装器自动写入工具和所需规则；先完成 [快速开始](/quick-start)。
+如果你在接入助手里用过 **Codex → 全自动导入**，并看到生图工具已接入，可以直接[试着生成第一张图](#try)，无需再安装。
 
-## 1. 创建专门画图分组的 API Key
+## 用接入助手安装 {#assistant}
 
-在 MyAutoAPI 管理后台 **API 密钥** 页面另建一个 Key，名称写“画图专用”，分组选 **专门画图分组**，创建后复制。这个 Key 只给生图工具用，不是 Codex 对话用的 Key，两个不要复制反。
+- **首次接入 Codex**　[下载接入助手](/quick-connect)，选择 **Codex → 全自动导入**。助手会同时配置对话和生图，按浏览器提示登录后，回到助手查看两项结果。
+- **只安装生图工具**　打开 **Codex → 生图工具**，粘贴[画图分组密钥](#key)。Windows 点击「一键导入生图工具」，macOS 点击「安装生图工具」。这样可以保留当前的对话配置。
+
+Windows 助手 v1.3.12 内置生图工具 v0.12.1，macOS 助手 v1.3.13 内置 v0.13.0。两者都支持服务器异步生图。需要在 Windows 上使用 v0.13.0 时，可通过下面的终端入口升级。
+
+## 用终端安装或升级 {#terminal}
+
+终端版 **v0.13.0** 支持 Windows x64、macOS（Intel 和 Apple 芯片）以及 Linux x64。只需选择一种安装方式。若 Codex 还不能正常对话，请先看[快速开始](/quick-start)。
+
+<span id="_1-创建专门画图分组的-api-key"></span>
+
+### 1. 准备画图密钥 {#key}
+
+打开[网站密钥页](https://myautoapi.com/keys)，复制已有的画图分组密钥。没有时再点击 **创建密钥**，选择专门画图分组。GPT 对话密钥不能代替画图密钥。
 
 <details>
 <summary>查看分组截图</summary>
@@ -19,9 +33,11 @@ MyAutoAPI 中转站生图工具适合在 Codex 中直接制作图片、修改产
 
 </details>
 
-## 2. 安装生图工具
+<span id="_2-安装生图工具"></span>
 
-Windows 按 `Win + X`，点击 **终端** 或 **Windows PowerShell**；Mac 和 Linux 打开 **终端**。粘贴对应命令运行：
+### 2. 运行对应系统的安装命令
+
+Windows 按 `Win + X` 打开 PowerShell，macOS 和 Linux 打开终端。
 
 ::: code-group
 
@@ -29,17 +45,21 @@ Windows 按 `Win + X`，点击 **终端** 或 **Windows PowerShell**；Mac 和 L
 irm https://docs.myautoapi.com/install/myautoapi-imagines-tool/install.ps1 | iex
 ```
 
-```bash [Mac / Linux]
+```bash [macOS / Linux]
 curl -fsSL https://docs.myautoapi.com/install/myautoapi-imagines-tool/install.sh | bash
 ```
 
 :::
 
-看到“请输入专门画图分组 Key”时，粘贴第 1 步复制的 Key，按回车。支持 x64 Windows、x64 Linux 和 Mac（Apple 芯片和 Intel 芯片）。
+首次安装时，看到「请输入专门画图分组 Key」后粘贴画图密钥并按回车。输入时不会显示密钥。**从 v0.9.11 升级也用同一个入口**。看到「直接回车保留原 Key」时可直接回车，只有需要更换时才粘贴新密钥。
 
-## 3. 打开 Codex 开始生图
+<span id="_3-打开-codex-开始生图"></span>
 
-完全退出 Codex 再重新打开（放行规则在启动时加载），新建任务，发送 `画一张白底红苹果`。图片会直接显示在对话中。
+## 生成第一张图 {#try}
+
+安装或更新后完全退出 Codex 再重新打开（放行规则在启动时加载），新建任务，发送 `画一张白底红苹果`。图片会直接显示在对话中。
+
+想试试 Nano Banana 3，可以说 `用 Banana 3 画一张白底红苹果`。每次新生成都可能产生费用。GPT Image 和 Nano Banana 默认由服务器异步处理，工具会保存任务号并取回结果。等待中断时，在原对话里说 **继续查询刚才的任务，不要重新生成**，避免重复扣费。
 
 生成动图时发送 `画一个红色立方体旋转的循环 GIF 动图`。默认使用 2.6 Flare、自动尺寸和 `low` 质量，每次一张；指定 `用 gpt-image-2.6-sunburst` 可换 Sunburst。GIF 只支持文字生成，不接参考图或修图，不批量生成。当前接口不能保证精确帧数、时长或固定像素，工具会报告文件的实际动画信息，详细参数见 [GIF 动图](/images/params#gif)。
 
@@ -69,23 +89,22 @@ curl -fsSL https://docs.myautoapi.com/install/myautoapi-imagines-tool/install.sh
 
 | 模型 | 什么时候用 |
 | --- | --- |
-| `gpt-image-2.6-flare` | 默认模型，普通生图、修图和批量，默认请求 2K |
+| `gpt-image-2.6-flare` | 默认模型（独立安装且没有自定义偏好），普通生图、修图和批量，默认请求 2K |
 | `gpt-image-2.6-sunburst` | 说“高清”“精修”“重要成品”时自动使用，默认请求 2K |
 | `gpt-image-2.5-flare`、`gpt-image-2.5-sunburst` | 上一代静态图模型，明确指定时使用 |
-| `grok-imagine-image`、`grok-imagine-image-2.0` | 按模型指定分辨率与比例。实际尺寸以返回图片为准 |
+| `grok-imagine-image-2.0` | 按模型指定分辨率与比例。实际尺寸以返回图片为准 |
 | `nano-banana-2`、`nano-banana-2.1` | 可传特殊比例，例如 4:1、1:8 |
+| `nano-banana-3` | 使用 Gemini 原生异步接口，支持按提示生成图片和编辑参考图 |
 | `nano-banana-pro` | 明确指定时使用；上游工具实测为 1024x1024 |
 
-V0.9.11 支持上表 9 个模型。要指定其中一个模型，在对话中写明模型名。尺寸和参数看 [生图参数汇总](/images/params)，价格看 [模型价格](/models)。
-
-终端工具也支持 [Grok Imagine Image 2.0](/images/params#grok-imagine-image-2-0) 和 [Nano Banana 2.1](/images/params#nano-banana-2-和-nano-banana-pro)。
+表中列出常用示例，实际可用模型取决于画图分组。通过助手首次安装时，未指定模型的普通静态图默认使用 **Sunburst 2K**。有自己的偏好时会保留原设置。要指定模型，请在对话中写明模型名。尺寸和参数看 [生图参数汇总](/images/params)，价格看 [模型价格](/models)。
 
 </details>
 
 <details>
 <summary>更新、卸载和文件位置</summary>
 
-使用终端安装的用户可重新运行第 2 步的安装入口，并输入专门画图分组 Key。Windows 接入助手也提供「安装绘图模型」入口。更新后完全退出并重新打开 Codex，以加载新规则。
+终端用户可使用上面的[升级入口](#terminal)。助手用户可在「Codex → 生图工具」中查看内置版本，有新版时点击「一键更新」或「更新生图工具」。如果只需更换密钥，可直接在生图工具页重新接入。
 
 卸载时，使用原生工具的 `uninstall` 子命令。
 
@@ -96,7 +115,7 @@ V0.9.11 支持上表 9 个模型。要指定其中一个模型，在对话中写
 | 位置 | 内容 |
 | --- | --- |
 | `tools/myautoapi-imagines-tool/` | 工具程序和专门画图 Key |
-| `skills/myautoapi-image-generation/` | 生图 Skill |
+| `skills/myautoapi-image-video/` | v0.13.0 的生图与视频 Skill（从旧版升级时自动迁移） |
 | `AGENTS.md` | 追加生图规则，不改动原有内容 |
 | `rules/myautoapi-imagines-tool.rules` | 原生工具命令放行规则，在 Codex 启动时加载 |
 
@@ -112,10 +131,11 @@ V0.9.11 支持上表 9 个模型。要指定其中一个模型，在对话中写
 
 | 遇到的问题 | 处理方法 |
 | --- | --- |
-| 安装器提示 Key 无效，或生图返回鉴权错误 | 在 **API 密钥** 页面复制 **专门画图分组** 的 Key，重新运行第 2 步命令 |
+| 安装器提示 Key 无效，或生图返回鉴权错误 | 核对[画图密钥](#key)，在助手的生图工具页或终端安装入口重新配置 |
 | 生图时弹出权限申请，或提示无法联网 | 完全退出 Codex 再重新打开，新建任务后再试 |
 | Codex 只回复图片路径，没有显示图片 | 对 Codex 说“把图片直接显示在对话里” |
-| 生图接口返回错误 | 工具不会自动重试或换模型，稍后重新发一次 |
+| 等待中断，无法确定是否生成 | 请先在原对话中继续查询原任务，确认状态后再决定是否重新生成 |
+| Banana 3 返回 404，提示缺少 Gemini 路由 | 核对密钥是否属于支持 Gemini 生图的画图分组。仍然报错时将请求编号发给[客服](/contact)，请勿发送密钥 |
 | 图片无法保存 | 在 Codex 里打开一个有写入权限的项目文件夹后再试 |
 
 <details>

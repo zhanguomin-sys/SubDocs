@@ -10,6 +10,8 @@ Codex 是 OpenAI 的编程助手，能读代码、改文件、运行命令。第
 
 Windows 打开 [ChatGPT 下载页](https://chatgpt.com/download/)，选择 Windows，在 Microsoft Store 安装。打开 ChatGPT，在左上角切换到 **ChatGPT Codex**。
 
+macOS 可通过[接入助手](/quick-connect)里的「官网下载」或「QQ群下载」查找客户端。请先确认客户端支持你的芯片和系统版本。
+
 需要在终端里使用 Codex CLI 时，再运行：
 
 ::: code-group

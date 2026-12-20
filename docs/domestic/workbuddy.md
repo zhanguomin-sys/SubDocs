@@ -6,7 +6,7 @@ sidebarTitle: WorkBuddy
 
 WorkBuddy 是 AI 办公 Agent。腾讯混元模型 `hy4-preview` 擅长长程编程、复杂办公任务和工具调用。本文在 WorkBuddy 里添加 `hy4-preview`，让请求走 MyAutoAPI；配置保存在本机 `workbuddy/models.json`，不用手动改文件。文末附手动 API 请求参数。
 
-需要一个 **腾讯混元分组** 的 MyAutoAPI API Key，创建方法看 [快速开始](/quick-start)。
+需要一个 **腾讯混元分组** 的 MyAutoAPI API Key，创建方法看[准备 API 密钥](/quick-start#key)。
 
 ## 1. 安装并打开 WorkBuddy
 

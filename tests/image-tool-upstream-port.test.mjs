@@ -10,6 +10,9 @@ import test from 'node:test'
 
 const entryRoot = new URL('../docs/public/install/myautoapi-imagines-tool/', import.meta.url)
 const portRelease = 'releases/v0.9.7-upstream-af1c363/'
+const publishedVersion = '0.13.0'
+const publishedPrefix = `releases/v${publishedVersion}/myautoapi-imagines-tool-v${publishedVersion}-`
+const portPrefix = portRelease + 'myautoapi-imagines-tool-v0.9.7-'
 const platforms = {
   'windows/amd64': 'windows-amd64.exe',
   'darwin/arm64': 'darwin-arm64',
@@ -19,19 +22,45 @@ const platforms = {
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 const nativePlatform = (process.platform === 'win32' ? 'windows' : process.platform) + '/' + (process.arch === 'x64' ? 'amd64' : process.arch)
 
+function verifyNativeTarget(bytes, platform) {
+  if (platform === 'windows/amd64') {
+    assert.equal(bytes.toString('ascii', 0, 2), 'MZ')
+    const pe = bytes.readUInt32LE(0x3c)
+    assert.equal(bytes.readUInt32LE(pe), 0x4550, 'PE signature')
+    assert.equal(bytes.readUInt16LE(pe + 4), 0x8664, 'PE x86-64')
+  } else if (platform === 'linux/amd64') {
+    assert.equal(bytes.readUInt32BE(0), 0x7f454c46, 'ELF signature')
+    assert.equal(bytes[4], 2, 'ELF 64-bit')
+    assert.equal(bytes.readUInt16LE(18), 62, 'ELF x86-64')
+  } else {
+    assert.equal(bytes.readUInt32LE(0), 0xfeedfacf, 'Mach-O signature')
+    assert.equal(bytes.readUInt32LE(4), platform === 'darwin/arm64' ? 0x100000c : 0x1000007, platform)
+  }
+}
+
 test('native updater metadata names only verified MyAutoAPI artifacts', async () => {
   const manifest = JSON.parse(await readFile(new URL('latest.json', entryRoot), 'utf8'))
-  assert.equal(manifest.version, '0.9.11')
-  assert.equal(manifest.release, 'V0.9.11')
+  assert.equal(manifest.version, publishedVersion)
+  assert.equal(manifest.release, 'V' + publishedVersion)
   assert.deepEqual(Object.keys(manifest.files).sort(), Object.keys(platforms).sort())
   for (const [platform, suffix] of Object.entries(platforms)) {
     const file = manifest.files[platform]
     assert.equal(typeof file.path, 'string')
     assert.doesNotMatch(file.path, /usegoodai|https?:|^\/|\\|(?:^|\/)\.\.(?:\/|$)/i)
-    assert.equal(file.path, 'releases/v0.9.11/myautoapi-imagines-tool-v0.9.11-' + suffix)
+    assert.equal(file.path, publishedPrefix + suffix)
     const bytes = await readFile(new URL(file.path, entryRoot))
     assert.equal(file.sha256, sha256(bytes), platform + ' checksum')
     assert.equal(file.size, bytes.length, platform + ' size')
+    verifyNativeTarget(bytes, platform)
+    assert.equal(/usegoodai/i.test(bytes.toString('latin1')), false, platform + ' retains an upstream identity')
+    for (const expected of [
+      'https://docs.myautoapi.com/install/myautoapi-imagines-tool/latest.json',
+      'https://api.myautoapi.com/v1/models',
+      'https://api.myautoapi.com/v1/images/generations',
+      'https://api.myautoapi.com/v1beta/models/',
+      '/v1/images/tasks/',
+      'myautoapi-image-video',
+    ]) assert.ok(bytes.includes(expected), platform + ' is missing ' + expected)
   }
   const headers = await readFile(new URL('../docs/public/_headers', import.meta.url), 'utf8')
   assert.match(headers, /\/install\/myautoapi-imagines-tool\/latest\.json\s+Content-Type:\s*application\/json;\s*charset=utf-8\s+Cache-Control:\s*no-store/i)
@@ -39,7 +68,7 @@ test('native updater metadata names only verified MyAutoAPI artifacts', async ()
 
 test('pinned upstream releases contain the MyAutoAPI endpoints', async () => {
   for (const suffix of Object.values(platforms)) {
-    const release = await readFile(new URL(portRelease + 'myautoapi-imagines-tool-v0.9.7-' + suffix, entryRoot))
+    const release = await readFile(new URL(portPrefix + suffix, entryRoot))
     const content = release.toString('latin1')
     assert.equal(/usegoodai/i.test(content), false, suffix + ' retains an upstream identity')
     for (const expected of [
@@ -50,7 +79,7 @@ test('pinned upstream releases contain the MyAutoAPI endpoints', async () => {
   }
 })
 
-function verifyMachOSignature(bytes, label) {
+function verifyMachOSignature(bytes, label, signedByMac) {
   assert.equal(bytes.readUInt32LE(0), 0xfeedfacf, label + ' Mach-O magic')
   const commandCount = bytes.readUInt32LE(16)
   const commandsEnd = 32 + bytes.readUInt32LE(20)
@@ -73,10 +102,25 @@ function verifyMachOSignature(bytes, label) {
     const containerLength = bytes.readUInt32BE(signatureStart + 4)
     const slotCount = bytes.readUInt32BE(signatureStart + 8)
     assert.ok(containerLength >= 20 && containerLength <= signatureLength, label + ' container bounds')
-    assert.equal(slotCount, 1, label + ' ad-hoc signature slot count')
-    assert.equal(bytes.readUInt32BE(signatureStart + 12), 0, label + ' CodeDirectory slot')
-    const directory = signatureStart + bytes.readUInt32BE(signatureStart + 16)
-    assert.ok(directory >= signatureStart + 20 && directory + 44 <= signatureStart + containerLength, label + ' directory bounds')
+    // The original Go signature only has a CodeDirectory. macOS codesign
+    // also emits a requirements blob and an empty ad-hoc CMS wrapper.
+    const expectedSlots = signedByMac ? [0, 2, 0x10000] : [0]
+    assert.equal(slotCount, expectedSlots.length, label + ' ad-hoc signature slot count')
+    const indexEnd = 12 + slotCount * 8
+    assert.ok(indexEnd <= containerLength, label + ' slot index bounds')
+    const slots = new Map()
+    for (let i = 0; i < slotCount; i++) {
+      const entry = signatureStart + 12 + i * 8
+      const type = bytes.readUInt32BE(entry)
+      const start = bytes.readUInt32BE(entry + 4)
+      assert.ok(start >= indexEnd && start + 8 <= containerLength, label + ' slot offset')
+      const size = bytes.readUInt32BE(signatureStart + start + 4)
+      assert.ok(size >= 8 && start + size <= containerLength, label + ' slot size')
+      slots.set(type, bytes.subarray(signatureStart + start, signatureStart + start + size))
+    }
+    assert.deepEqual([...slots.keys()].sort((a, b) => a - b), expectedSlots, label + ' signature slots')
+    const directory = slots.get(0).byteOffset - bytes.byteOffset
+    assert.ok(slots.get(0).length >= 44, label + ' directory bounds')
     assert.equal(bytes.readUInt32BE(directory), 0xfade0c02, label + ' CodeDirectory magic')
     const directoryLength = bytes.readUInt32BE(directory + 4)
     assert.ok(directory + directoryLength <= signatureStart + containerLength, label + ' directory length')
@@ -88,14 +132,21 @@ function verifyMachOSignature(bytes, label) {
     const hashSize = bytes[directory + 36]
     const hashType = bytes[directory + 37]
     const pageExponent = bytes[directory + 39]
-    assert.equal(specialSlots, 0, label + ' special slots')
+    assert.equal(specialSlots, signedByMac ? 2 : 0, label + ' special slots')
     assert.equal(hashSize, 32, label + ' SHA-256 size')
     assert.equal(hashType, 2, label + ' SHA-256 type')
     assert.ok(pageExponent > 0 && pageExponent <= 20, label + ' page size exponent')
     const pageSize = 2 ** pageExponent
     assert.equal(limit, signatureStart, label + ' signed code limit')
     assert.equal(pages, Math.ceil(limit / pageSize), label + ' signed page count')
-    assert.ok(hashes >= 44 && hashes + pages * hashSize <= directoryLength, label + ' hash table bounds')
+    assert.ok(hashes >= 44 + specialSlots * hashSize && hashes + pages * hashSize <= directoryLength, label + ' hash table bounds')
+    if (signedByMac) {
+      const requirements = slots.get(2)
+      assert.equal(requirements.readUInt32BE(0), 0xfade0c01, label + ' requirements signature')
+      const hashAt = directory + hashes - 2 * hashSize
+      assert.equal(bytes.toString('hex', hashAt, hashAt + hashSize), sha256(requirements), label + ' requirements digest')
+      assert.equal(slots.get(0x10000).toString('hex'), 'fade0b0100000008', label + ' ad-hoc CMS wrapper')
+    }
     for (let page = 0; page < pages; page++) {
       const begin = page * pageSize
       const actual = sha256(bytes.subarray(begin, Math.min(begin + pageSize, limit)))
@@ -107,33 +158,33 @@ function verifyMachOSignature(bytes, label) {
   return 0
 }
 
-test('Apple Silicon ad-hoc signature hashes match all ported code pages', async () => {
+test('macOS ad-hoc signature hashes match every code page on both published architectures', async () => {
   for (const suffix of ['darwin-arm64', 'darwin-amd64']) {
-    const bytes = await readFile(new URL(portRelease + 'myautoapi-imagines-tool-v0.9.7-' + suffix, entryRoot))
-    const pages = verifyMachOSignature(bytes, suffix)
+    const published = await readFile(new URL(publishedPrefix + suffix, entryRoot))
+    assert.ok(verifyMachOSignature(published, suffix, true) > 0, suffix + ' must be signed')
+    const bytes = await readFile(new URL(portPrefix + suffix, entryRoot))
+    const pages = verifyMachOSignature(bytes, suffix, false)
     if (suffix === 'darwin-arm64') assert.ok(pages > 0, 'Apple Silicon signature must remain present')
     else assert.equal(pages, 0, 'Intel upstream artifact must remain unsigned')
   }
 })
 
-test('macOS codesign accepts the ported signed artifact', async (t) => {
+test('macOS codesign accepts the ported and current signed artifacts', async (t) => {
   const probe = spawnSync('codesign', ['--version'], { encoding: 'utf8', windowsHide: true })
   if (probe.error?.code === 'ENOENT') return t.skip('codesign is available only on macOS')
   assert.ifError(probe.error)
-  for (const suffix of ['darwin-arm64', 'darwin-amd64']) {
-    const binary = fileURLToPath(new URL(portRelease + 'myautoapi-imagines-tool-v0.9.7-' + suffix, entryRoot))
-    // Intel Go binaries can be unsigned; do not claim they carry a signature.
-    if (!verifyMachOSignature(await readFile(binary), suffix)) continue
+  for (const name of [portPrefix + 'darwin-arm64', publishedPrefix + 'darwin-arm64', publishedPrefix + 'darwin-amd64']) {
+    const binary = fileURLToPath(new URL(name, entryRoot))
     const result = spawnSync('codesign', ['--verify', '--deep', '--strict', binary], { encoding: 'utf8', windowsHide: true })
     assert.ifError(result.error)
-    assert.equal(result.status, 0, suffix + ' code signature verification failed')
+    assert.equal(result.status, 0, name + ' code signature verification failed')
   }
 })
 
 test('ported native installer stays in isolated CODEX_HOME and preserves other tools', { timeout: 30000 }, async (t) => {
   const suffix = platforms[nativePlatform]
   if (!suffix) return t.skip('no published native artifact for ' + nativePlatform)
-  const program = fileURLToPath(new URL(portRelease + 'myautoapi-imagines-tool-v0.9.7-' + suffix, entryRoot))
+  const program = fileURLToPath(new URL(portPrefix + suffix, entryRoot))
   const temporary = await mkdtemp(path.join(os.tmpdir(), 'myautoapi-port-check-'))
   t.after(() => rm(temporary, { recursive: true, force: true }))
   const home = path.join(temporary, '独立 测试目录')

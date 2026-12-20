@@ -4,7 +4,7 @@ sidebarTitle: Claude Code
 
 # Claude Code 接入
 
-Claude Code 是 Anthropic 的终端编程助手。用 CC Switch 把 MyAutoAPI 导入 Claude Code 后，Claude Code 的请求走 MyAutoAPI。还没装 CC Switch 时，先按 [CC Switch 安装](/codex-cc-switch#_1-安装-cc-switch) 装好。
+Claude Code 是 Anthropic 的终端编程助手。Windows 和 macOS 安装好 Claude Code 后，可直接在[接入助手](/quick-connect#auto)选择 **Claude → 全自动导入**，完成后[重新打开终端测试](#在-claude-code-中测试)。如果使用下方的 CC Switch 方案，先[安装 CC Switch](/codex-cc-switch#_1-安装-cc-switch)。
 
 ## 安装 Claude Code
 

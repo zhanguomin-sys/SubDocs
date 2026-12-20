@@ -16,8 +16,10 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PROGRAM = ROOT / 'docs/public/install/myautoapi-imagines-tool/current/myautoapi-imagines-tool-linux-amd64'
-LEGACY = ROOT / 'docs/public/install/myautoapi-imagines-tool/releases/v0.9.2-upstream-c28a911/myautoapi-imagines-tool-v0.9.2-linux-amd64'
+PUBLIC = ROOT / 'docs/public/install/myautoapi-imagines-tool'
+PROGRAM = PUBLIC / 'current/myautoapi-imagines-tool-linux-amd64'
+PREVIOUS = PUBLIC / 'releases/v0.9.11/myautoapi-imagines-tool-v0.9.11-linux-amd64'
+LEGACY = PUBLIC / 'releases/v0.9.2-upstream-c28a911/myautoapi-imagines-tool-v0.9.2-linux-amd64'
 LATEST_URL = b'https://docs.myautoapi.com/install/myautoapi-imagines-tool/latest.json'
 
 
@@ -76,7 +78,7 @@ class NativeUpdateTest(unittest.TestCase):
                 latest = (base + 'x' * padding + '/latest.json').encode()
                 self.assertEqual(len(latest), len(LATEST_URL))
                 self.assertEqual(legacy.count(LATEST_URL), 1)
-                new_payload = original
+                new_payload = PREVIOUS.read_bytes()
                 payload = legacy.replace(LATEST_URL, latest)
                 # A harmless trailer creates an old V0.9.2 fixture with a different hash.
                 old = payload + b'\nlocal-same-version-old-fixture\n'
@@ -84,17 +86,14 @@ class NativeUpdateTest(unittest.TestCase):
                 source.write_bytes(old)
                 source.chmod(0o755)
                 home = root / 'codex-home'
-                environment = dict(os.environ, CODEX_HOME=str(home), HOME=str(root), SSL_CERT_FILE=str(certificate),
+                environment = dict(PATH=os.environ['PATH'], CODEX_HOME=str(home), HOME=str(root), SSL_CERT_FILE=str(certificate),
                     HTTPS_PROXY=f'http://127.0.0.1:{proxy.server_port}', HTTP_PROXY=f'http://127.0.0.1:{proxy.server_port}',
                     ALL_PROXY=f'http://127.0.0.1:{proxy.server_port}', NO_PROXY='127.0.0.1')
-                # Keep proxy behavior deterministic even if the shell sets lowercase variants.
-                for variable in ('https_proxy', 'http_proxy', 'all_proxy', 'no_proxy'):
-                    environment.pop(variable, None)
                 key = 'sk-' + 'local-synthetic-fixture-' + '0' * 48
 
                 def run(program: Path, arguments: list[str], input: str = '', expected_code: int = 0):
-                    completed = subprocess.run([str(program), *arguments], input=input, text=True, capture_output=True, env=environment, timeout=30)
-                    self.assertEqual(completed.returncode, expected_code, completed.stderr or completed.stdout)
+                    completed = subprocess.run([str(program), *arguments], cwd=root, input=input, text=True, capture_output=True, env=environment, timeout=30)
+                    self.assertEqual(completed.returncode, expected_code, (completed.stderr or completed.stdout).replace(key, '[fixture]'))
                     return completed.stdout + completed.stderr
 
                 run(source, ['install', '--key-stdin'], key + '\n')
@@ -154,6 +153,46 @@ class NativeUpdateTest(unittest.TestCase):
                 self.assertEqual(record['files']['tool/myautoapi-imagines-tool'], sha256(new_payload))
                 self.assertEqual(state['unexpected'], [])
                 self.assertEqual(state['requests'], [manifest_path, manifest_path, artifact_path, manifest_path, artifact_path, manifest_path, immutable_path])
+
+                # V0.9.11 has no update command. Migrate it with the current
+                # installer, pinning its own updater to the loopback server.
+                self.assertEqual(original.count(LATEST_URL), 1)
+                local_program = root / 'local-updater'
+                local_program.write_bytes(original.replace(LATEST_URL, latest))
+                local_program.chmod(0o755)
+                old_skill = home / 'skills/myautoapi-image-generation/SKILL.md'
+                skill = home / 'skills/myautoapi-image-video/SKILL.md'
+                self.assertTrue(old_skill.is_file())
+                run(local_program, ['install', '--keep-key'])
+                self.assertEqual(run(installed, ['version']).strip(), '0.13.0')
+                self.assertEqual(installed.read_bytes(), local_program.read_bytes())
+                self.assertFalse(old_skill.exists())
+                self.assertTrue(skill.is_file())
+                self.assertEqual(key_path.read_text().strip(), key)
+
+                # Exercise the real published manifest and corresponding
+                # artifact. Normal update checks only metadata at this version.
+                state['requests'].clear()
+                published = (PUBLIC / 'latest.json').read_bytes()
+                metadata = json.loads(published)
+                self.assertEqual(metadata['version'], '0.13.0')
+                release = metadata['files']['linux/amd64']
+                self.assertEqual(release['path'], 'releases/v0.13.0/myautoapi-imagines-tool-v0.13.0-linux-amd64')
+                current_path = manifest_path.removesuffix('latest.json') + release['path']
+                state['content'][manifest_path] = published
+                state['content'][current_path] = (PUBLIC / release['path']).read_bytes()
+                self.assertIn('已是最新版', run(installed, ['update']))
+                self.assertEqual(state['requests'], [manifest_path])
+                self.assertEqual(installed.read_bytes(), local_program.read_bytes())
+                run(installed, ['update', '--reinstall'])
+                self.assertEqual(state['requests'], [manifest_path, manifest_path, current_path])
+                self.assertEqual(state['unexpected'], [])
+                self.assertEqual(installed.read_bytes(), original)
+                self.assertEqual(key_path.read_text().strip(), key)
+                record = json.loads((installed.parent / 'install-manifest.json').read_text())
+                self.assertEqual(record['version'], metadata['version'])
+                self.assertEqual(record['files']['tool/myautoapi-imagines-tool'], release['sha256'])
+                self.assertEqual(record['files']['skill-template/myautoapi-image-video/SKILL.md'], sha256(skill.read_bytes()))
             finally:
                 for item in (server, proxy):
                     item.shutdown()

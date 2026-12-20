@@ -12,12 +12,13 @@ const configSource = readFileSync(new URL('../docs/.vitepress/config.mts', impor
 const customCssSource = readFileSync(new URL('../docs/.vitepress/theme/custom.css', import.meta.url), 'utf8')
 const ccSwitchSource = readFileSync(new URL('../docs/codex-cc-switch.md', import.meta.url), 'utf8')
 
-test('puts the image tool installation on one three-step customer path', () => {
-  const stepOne = imageToolDocSource.indexOf('## 1. 创建专门画图分组的 API Key')
-  const stepTwo = imageToolDocSource.indexOf('## 2. 安装生图工具')
-  const stepThree = imageToolDocSource.indexOf('## 3. 打开 Codex 开始生图')
+test('offers assistant and terminal alternatives before the common first image check', () => {
+  const assistant = imageToolDocSource.indexOf('## 用接入助手安装')
+  const stepOne = imageToolDocSource.indexOf('### 1. 准备画图密钥')
+  const stepTwo = imageToolDocSource.indexOf('### 2. 运行对应系统的安装命令')
+  const stepThree = imageToolDocSource.indexOf('## 生成第一张图')
 
-  assert.ok(stepOne > 0)
+  assert.ok(assistant > 0 && stepOne > assistant)
   assert.ok(stepTwo > stepOne)
   assert.ok(stepThree > stepTwo)
   assert.match(imageToolDocSource, /专门画图分组/)
@@ -60,13 +61,19 @@ test('documents the verified Nano Banana Responses request contract on the param
 })
 
 test('keeps image install instructions scoped to MyAutoAPI image tooling', () => {
-  assert.match(imageToolDocSource, /V0\.9\.7/)
+  const release = JSON.parse(readFileSync(new URL('../docs/public/install/myautoapi-imagines-tool/latest.json', import.meta.url), 'utf8'))
+  assert.ok(imageToolDocSource.includes(`终端版 **v${release.version}**`))
+  assert.ok(imageToolDocSource.includes('skills/myautoapi-image-video/'))
+  assert.ok(imageToolDocSource.includes('](/quick-connect)'))
   assert.match(imageToolDocSource, /\$CODEX_HOME/)
   assert.match(imageToolDocSource, /rules\/myautoapi-imagines-tool\.rules/)
   assert.match(imageToolDocSource, /安装或更新后完全退出 Codex 再重新打开/)
-  assert.match(imageToolDocSource, /当前支持上表 10 个模型/)
+  assert.match(imageToolDocSource, /nano-banana-3/)
+  assert.match(imageToolDocSource, /继续查询刚才的任务，不要重新生成/)
+  assert.ok(paramsSource.includes('/v1beta/models/nano-banana-3:generateContent/async'))
+  assert.ok(paramsSource.includes('/v1/images/tasks/{task_id}'))
   assert.match(imageToolDocSource, /不再调用 `view_image` 重新读取/)
-  assert.doesNotMatch(imageToolDocSource, /工具合集|QuickConnect|quick-connect|\/download\//i)
+  assert.doesNotMatch(imageToolDocSource, /工具合集|QuickConnect|\/download\//i)
   assert.doesNotMatch(imageToolDocSource + paramsSource, /usegoodai|本站已验证/i)
 })
 

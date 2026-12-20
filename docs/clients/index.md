@@ -31,6 +31,7 @@ Codex（Responses 配置）和 Claude Code / Desktop（原生 Anthropic 配置�
 
 | 工具 | 教程 | 配置入口 |
 | --- | --- | --- |
+| Antigravity | [接入助手](/quick-connect#auto) | Windows 或 macOS 选择 Antigravity → 全自动导入 |
 | VS Code | [VS Code](/clients/vscode) | IDE 内的 AI 设置 |
 | JetBrains IDE | [JetBrains](/clients/jetbrains) | 进入页面按目标选择 |
 | 自部署聊天面板（需要 Docker） | [Open WebUI](/clients/open-webui) / [LibreChat](/clients/librechat) | 管理后台或项目配置文件 |

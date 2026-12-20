@@ -2,7 +2,7 @@
 
 无限画布是浏览器里的图片创作画布：提示词、参考图和生成结果放在同一张画布上，适合角色设定、产品图、海报草图这类需要多轮修改的创作。全程在浏览器完成，不改电脑上的文件。
 
-访问地址：<https://canvas.myautoapi.com>。只能用 **专门画图分组** 的 API Key 接入，其它分组的 Key 不能用；创建方法看 [安装生图工具第 1 步](/image-video-group-image#_1-创建专门画图分组的-api-key)。
+访问地址：<https://canvas.myautoapi.com>。只能用 **专门画图分组** 的 API Key 接入，其它分组的 Key 不能用；创建方法看 [准备画图密钥](/image-video-group-image#key)。
 
 ## 1. 打开设置
 

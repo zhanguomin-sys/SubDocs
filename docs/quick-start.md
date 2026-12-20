@@ -1,24 +1,31 @@
 ---
 title: 快速开始
+description: 在 Windows、macOS 或 Linux 上把 Codex 接入 MyAutoAPI。可用助手同时接入对话和生图，也可单独配置。
 ---
 
 # 快速开始
 
-第一次使用 Windows 版 Codex App 时，按下面步骤配置。配置完成后，Codex 会通过 MyAutoAPI 使用 AI 模型。
+Windows 和 macOS 用户可以用接入助手一次配好对话和生图。Linux、WSL 或习惯使用命令行的用户，请跳到[终端接入](#terminal)。
 
-Windows 和 Mac / Linux 脚本默认配置 `gpt-6.2-sol`，推理强度为 `xhigh`（XHigh）。模型列表包含 `gpt-6.1-terra`、`gpt-6.1-sol`、`gpt-6.2-sol`、`gpt-6.2-astra` 和 `gpt-6.3-astra`。
+## 用接入助手配置 Codex {#assistant}
 
-开始前确认：
+1. [安装并打开 Codex](/codex/#安装-codex)，确认 MyAutoAPI 账号有可用余额。接入时可能会关闭 Codex 或 ChatGPT，请先保存工作。
+2. [下载接入助手](/quick-connect)，选 **Codex → 全自动导入**。浏览器提示登录时，登录 MyAutoAPI 并保持助手开启。
+3. 等助手显示 Codex 和生图工具的结果。重新打开 Codex，新建任务，发送 `测试`，能收到回复就完成了。
 
-- 已安装 ChatGPT / Codex App；还没安装先看 [Codex 接入](/codex/)。
-- 已打开 MyAutoAPI 管理后台，方便下一步创建 API 密钥。
-- 账号有余额。
+已导入生图工具的用户可以直接[试着生成第一张图](/image-video-group-image#try)。如果只有生图工具接入失败，按[安装生图工具](/image-video-group-image)单独处理即可。
 
-## 1. 创建本中转站的 API 密钥
+只需要对话、想指定 GPT 分组，或想接入 Claude 和 Antigravity，请看[接入助手的使用说明](/quick-connect#auto)。
 
-进入管理后台 **API 密钥**，点击 **创建密钥**。名称写用途，分组选择当前要用的模型档位，创建后复制 API Key。
+## 终端接入 {#terminal}
 
-API Key 用来让 Codex 识别你的账户并记录用量，后面脚本会要求你粘贴这个 Key。
+这条路径只配置 Codex 对话。已用助手完成接入的用户可以跳过。
+
+<span id="_1-创建本中转站的-api-密钥"></span>
+
+### 1. 准备 API 密钥 {#key}
+
+打开[网站密钥页](https://myautoapi.com/keys)，复制可用的 GPT 分组密钥。如果还没有，点击 **创建密钥**，填写名称，选择对应 GPT 分组后创建。其他客户端请按各自教程选择分组。只在本机提示输入时粘贴密钥，勿发到对话或群聊。
 
 <details>
 <summary>查看创建和复制截图</summary>
@@ -37,75 +44,56 @@ API Key 用来让 Codex 识别你的账户并记录用量，后面脚本会要�
 
 </details>
 
-## 2. 打开 PowerShell 运行脚本
+<span id="_2-打开-powershell-运行脚本"></span>
 
-Windows 按 `Win + X`，点击 **终端** 或 **Windows PowerShell**。
+### 2. 运行对应系统的安装脚本
 
-在打开的窗口里粘贴运行：
+先保存正在进行的工作。Windows 按 `Win + X` 打开 PowerShell，macOS 和 Linux 打开终端。选择对应系统后复制命令，看到提示时粘贴 GPT 分组密钥并按回车。
 
-```powershell
+::: code-group
+
+```powershell [Windows]
 irm https://docs.myautoapi.com/install/myautoapi-codex-installer/install.ps1 | iex
 ```
 
-看到输入 API Key 的提示时，粘贴第 1 步复制的 Key，然后按回车。
-
-脚本写入配置后会自动关闭正在运行的 ChatGPT 软件和 Codex，正在运行的任务会中断。
-
-<details>
-<summary>Mac 用户看这里</summary>
-
-打开终端运行：
-
-```bash
+```bash [macOS / Linux]
 curl -fsSL https://docs.myautoapi.com/install/myautoapi-codex-installer/install.sh | bash
 ```
 
-看到输入 API Key 的提示时，粘贴第 1 步复制的 Key，然后按回车。
-
-</details>
-
-## 3. 重新打开 Codex
-
-脚本已经自动关闭 Codex App。重新打开并新建任务。
-
-发送 `测试`。
-
-能正常回复，就接入完成。还是不能回复，先看下面的脚本排查。
-
-## 4. 查看模型价格
-
-接入完成后，看 [模型价格](/models) 了解价格和分组。实际扣费以后台使用记录为准。
-
-## 运行脚本时遇到问题
-
-| 遇到的问题 | 先做这个 | 还是不行 |
-| --- | --- | --- |
-| PowerShell 提示无法下载脚本 | 检查网络后重新运行第 2 步命令 | 仍然失败时，改用下面的 CC Switch 接入 |
-| 旧会话提示 `Model provider unavailable`，提到 `myautoapi` | 重新运行第 2 步命令，恢复旧会话所需的 provider 配置 | 完全退出 Codex 后重新打开原会话 |
-| 脚本提示未检测到 Codex App | 先安装 Codex App，再回到本页重新运行脚本 | 看 [Codex 接入](/codex/) |
-| Codex 提示 `INSUFFICIENT_BALANCE` 或 `Insufficient account balance` | 登录后台充值，充值后重新测试 | 仍然提示余额不足时，确认 Codex 使用的是当前账号的 API Key |
-| 脚本提示未能自动关闭，或脚本完成后 Codex 还是不能回复 | 重启电脑，再重新打开 Codex 并新建任务 | 看 [报错与踩坑](/errors/) |
-
-脚本已经完成，但 Codex 返回具体错误时，直接看 [报错与踩坑](/errors/)。
+:::
 
 <details>
-<summary>脚本安全吗？</summary>
+<summary>脚本会修改什么？</summary>
 
-脚本开源，完全公开，绝对无任何问题。
+脚本会校验模型列表，备份原有配置，写入 MyAutoAPI 接口、模型和登录设置，并尝试关闭正在使用的客户端。Windows 还会保存当前用户的 `MYAUTOAPI_CODEX_KEY`，供助手读取。
 
-这个脚本下载并校验模型列表，关闭正在运行的 ChatGPT 软件和 Codex，然后写入配置。Windows 脚本还会将密钥保存到当前用户的 `MYAUTOAPI_CODEX_KEY`，供原有 Windows 接入助手读取。
-
-| 文件 | 作用 |
-| --- | --- |
-| `C:\Users\你的用户名\.codex\config.toml` | 写入 MyAutoAPI 接口地址、模型和 Responses 配置 |
-| `C:\Users\你的用户名\.codex\auth.json` | 写入 MyAutoAPI API Key |
-| `C:\Users\你的用户名\.codex\myautoapi-five-models.json` | 保存五个可选模型 |
-
-写入前会自动备份旧文件。
-
-Mac 用户对应路径是 `~/.codex/config.toml` 和 `~/.codex/auth.json`。
+默认模型为 `gpt-6.2-sol`，推理强度为 `xhigh`。模型列表包含 `gpt-6.1-terra`、`gpt-6.1-sol`、`gpt-6.2-sol`、`gpt-6.2-astra` 和 `gpt-6.3-astra`。
 
 </details>
+
+<span id="_3-重新打开-codex"></span>
+
+### 3. 重新打开 Codex
+
+新建任务并发送 `测试`。需要在对话中生成或修改图片时，再[单独安装生图工具](/image-video-group-image#terminal)。
+
+<span id="_4-查看模型价格"></span>
+
+## 接入后
+
+<span id="安装生图工具"></span>
+<span id="不用脚本的方式"></span>
+
+查看[模型价格](/models)了解费率和分组，扣费以后台使用记录为准。也可以选择 [CC Switch 接入](/codex-cc-switch)或[手动配置](/codex/manual-config)。
+
+<span id="运行脚本时遇到问题"></span>
+
+| 遇到的问题 | 怎么处理 |
+| --- | --- |
+| 无法下载脚本或检测不到 Codex | 先确认网络和[客户端安装](/codex/)，也可用[接入助手](/quick-connect) |
+| 旧会话提示 `Model provider unavailable`，提到 `myautoapi` | 使用原接入方式重新导入，完全退出 Codex 后再打开旧会话 |
+| 提示 `INSUFFICIENT_BALANCE` 或 `Insufficient account balance` | 检查账号余额和使用的密钥分组 |
+| 没有自动退出，或接入后仍不能回复 | 完全退出客户端再新建任务。仍有错误时查看[报错与踩坑](/errors/) |
 
 <details>
 <summary>移除中转配置，恢复官方账号登录</summary>
@@ -122,17 +110,6 @@ macOS / Linux 打开终端，运行：
 curl -fsSL https://docs.myautoapi.com/install/myautoapi-codex-installer/restore.sh | bash
 ```
 
-脚本会清空登录凭据，并删除 `config.toml` 中的模型端点配置；MCP 和其它配置保持不变。完成后彻底退出 Codex，重新打开并使用官方账号登录。
+这会清空登录凭据并移除 `config.toml` 中的模型端点配置，保留 MCP 和其他配置。完成后彻底退出 Codex，重新打开并使用官方账号登录。
 
 </details>
-
-## 不用脚本的方式
-
-| 顺序 | 方式 | 入口 |
-| --- | --- | --- |
-| 第二种 | CC Switch 接入 | [Codex CC Switch 接入](/codex-cc-switch) |
-| 第三种 | 手动配置 | [Codex 手动接入](/codex/manual-config) |
-
-## 安装生图工具
-
-Codex 已经可以正常对话后，再为图片模型额外创建一个 **专门画图分组** 的 API Key。按照[安装生图工具](/image-video-group-image)运行一键安装命令，之后可以直接在 Codex 对话中生成、修改并显示图片。

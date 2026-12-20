@@ -1,0 +1,18 @@
+{
+  "version": "1.3.13",
+  "path": "/download/quick-connect/myautoapi-quick-connect-1.3.13-macos-universal2.zip",
+  "sha256": "3ca1da94d9738699a1e395c3bc94f9345d126cc3077c7d4914b73128537b259f",
+  "size": 22130149,
+  "minimum_macos": "12.0",
+  "architectures": [
+    "x86_64",
+    "arm64"
+  ],
+  "signature": "ad-hoc",
+  "notarized": false,
+  "image_tool_version": "0.13.0",
+  "image_tool_architectures": [
+    "x86_64",
+    "arm64"
+  ]
+}

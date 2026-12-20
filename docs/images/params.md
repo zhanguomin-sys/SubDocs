@@ -2,6 +2,12 @@
 
 自己写脚本或调用接口时查本页。API Key 使用 **专门画图分组** 的 Key，价格看 [模型价格](/models)。
 
+## 异步生图 {#async}
+
+[生图工具](/image-video-group-image)默认使用异步接口，适合等待时间较长的任务。GPT Image 文生图提交到 `POST /v1/images/generations/async`，修图提交到 `POST /v1/images/edits/async`。Nano Banana 系列使用 Gemini 原生异步入口，例如 `POST /v1beta/models/nano-banana-3:generateContent/async`。
+
+收到 HTTP 202 和 `task_id` 后，用同一把画图密钥请求 `GET /v1/images/tasks/{task_id}` 查询进度和结果。中途断开请先查原任务，不要重复提交。下文的同步请求示例供自行开发时参考。
+
 ## 接口和鉴权
 
 根地址 `https://api.myautoapi.com`，请求头 `Authorization: Bearer <API_KEY>`。
@@ -174,7 +180,7 @@
 
 ## Nano Banana 2、2.1 和 Nano Banana Pro {#nano-banana-2-和-nano-banana-pro}
 
-三个模型都走 `POST /v1/responses`。`nano-banana-2.1` 沿用 Nano Banana 2 的请求格式。把文字、参考图和修改指令放在 `input[0].content` 中。
+旧版 Responses 接入示例使用 `POST /v1/responses`。当前生图工具使用上文的[原生异步接口](#async)。`nano-banana-2.1` 沿用 Nano Banana 2 的请求格式。把文字、参考图和修改指令放在 `input[0].content` 中。
 
 | 参数 | 写法 |
 | --- | --- |

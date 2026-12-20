@@ -20,21 +20,24 @@ node --test tests/*.test.mjs
 - `docs/public/install/codex-models.sh`
 - `docs/public/install/myautoapi-imagines-tool/install.ps1`
 - `docs/public/install/myautoapi-imagines-tool/install.sh`
-- `docs/public/install/myautoapi-imagines-tool/releases/v0.9.11/`
+- `docs/public/install/myautoapi-imagines-tool/releases/v0.13.0/`
 - `docs/public/install/myautoapi-imagines-tool/current/`
 - `docs/public/install/myautoapi-imagines-tool/latest.json`
+- `docs/public/download/myautoapi-quick-connect-windows-x64.json`
+- `docs/public/download/myautoapi-quick-connect-macos-universal2.json`
+- 两份清单的 `path` 指向的 EXE 和 ZIP 文件
 
-### 图片工具制品来源
+### 本地构建来源和验证范围
 
-当前 V0.9.11 制品来自仓库的 `myautoapi-imagines-tool/` Go 源码。使用 Go 1.25.0 和 `CGO_ENABLED=0`，分别构建 Windows x64、Linux x64、Apple Silicon 和 Intel Mac。构建参数为 `go build -mod=readonly -trimpath -buildvcs=false -ldflags '-s -w'`。Windows 制品与接入助手的内置绘图工具使用同一份二进制。
+Windows 助手 v1.3.12 使用已验证的 x64 EXE，内置生图工具 v0.12.1。macOS 助手 v1.3.13 使用已在 [Intel 与 Apple 芯片环境验证的 ZIP](https://github.com/zhanguomin-sys/myautoapi-quick-connect-macos/actions/runs/50621505611)，内置 v0.13.0。后者为临时签名内测版，未做 Apple 公证。Mac 的独立终端入口仍需在目标系统上实测，不能把助手测试当作终端安装测试。
 
-`latest.json` 和公开安装脚本指向带版本号的归档。`current/` 仍提供同字节副本。发布时同步更新脚本、清单和校验文件。V0.9.7 的上游归档及来源记录保持原样。
+终端 v0.13.0 使用与 Mac 助手相同的独立 Go 源码。构建入口为 `myautoapi-imagines-tool/release/build_async.py`。两个位置参数分别是已验证的 Mac 助手源码目录，以及带同名 JSON 的应用 ZIP。源码对应本地提交 `c4e6d66`，源码归档 `MyAutoAPI-macOS-v1.3.13-source.zip` 的 SHA-256 为 `b0de0ed9eb837aedd327ce3cad8a15a5012fd429a53c9a018002fc58a3df6a5b`。源码归档单独保留，不放入站点下载目录。
 
-Windows 接入助手在 `myautoapi-codex-installer/quick-connect/` 内维护。构建用 `python3 myautoapi-codex-installer/quick-connect/build.py`，生成带版本的 x64 程序和 `docs/public/download/myautoapi-quick-connect-windows-x64.json`；两者需一同发布。更新程序时递增版本，保留旧版本下载文件。
+Windows 和 Linux x64 使用 Go 1.25.0 构建。两个 Mac 程序直接提取已经签名的 Mach-O 架构分片，校验应用包、内嵌程序和各分片签名。构建入口输出版本归档、`current/`、摘要和 `latest.json`。安装脚本需另行核对版本和所有平台的摘要，同步维护 `release/` 和 `docs/public/install/myautoapi-imagines-tool/` 两处脚本。现存 v0.9.11 源码和旧版应用构建工具只用于历史复现。
 
-公开安装入口提示输入专门画图分组 Key，并以 `install --key-stdin` 交给已校验的原生制品。终端用户可以再次运行该入口升级。Windows 接入助手也支持在「安装绘图模型」中升级。
+Node 测试核对命令、更新清单、旧版归档和安装交互。Windows 与 Linux 应分别执行两份 `image-tool-bootstrap-*.test.mjs`。Linux 另有 `tests/image-tool-native-update-local.test.py` 和 `tests/image-tool-async-local.test.py`，前者检查升级、重装和迁移，后者用本地 HTTPS 模拟 GPT Image 和 Gemini 的受理、查询中断和原任务恢复。两者均使用临时目录与模拟数据。
 
-发布前使用隔离 `CODEX_HOME` 和合成 Key 检查 Windows、Linux 安装及更新流程、生成的 Skill/规则与固定域名，并核对所有制品的 SHA-256。两个 Mac 制品尚未实机验证；Apple Silicon 只完成 ad-hoc 签名分页哈希核验，不能据此宣称 Mac 实机可用。
+若需退回旧版，恢复原来的入口、对应清单、页面和 `current/`，保留已发布的版本归档，避免已缓存的安装器失去下载目标。已安装客户端不会因此自动降级。
 
 ## 2. 上传 GitHub
 
@@ -94,6 +97,9 @@ https://docs.myautoapi.com/install/codex-models.sh
 https://docs.myautoapi.com/install/myautoapi-imagines-tool/install.ps1
 https://docs.myautoapi.com/install/myautoapi-imagines-tool/install.sh
 https://docs.myautoapi.com/install/myautoapi-imagines-tool/latest.json
+https://docs.myautoapi.com/quick-connect
+https://docs.myautoapi.com/download/myautoapi-quick-connect-windows-x64.json
+https://docs.myautoapi.com/download/myautoapi-quick-connect-macos-universal2.json
 ```
 
 安装脚本必须直接显示纯文本，`latest.json` 必须返回有效 JSON，四个平台的 `current/` 制品必须可以下载且与公开清单的大小和 SHA-256 一致。安装入口和更新清单应及时获取新内容，避免缓存旧哈希与新程序不一致；安装脚本、清单、`current/` 文件及对应校验文件必须作为同一次发布上线。之后每次推送到 `main`，Cloudflare Pages 会自动重新构建并发布。

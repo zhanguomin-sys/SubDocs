@@ -6,6 +6,8 @@ sidebarTitle: Claude Desktop
 
 Claude Desktop 是 Anthropic 的桌面应用，包含 Chat、Cowork 和 Code 等功能。可以在 CC Switch 里手动添加一次（后台的 **导入到 CCS** 不能直接导入 Desktop），也可以在应用内配置 Gateway。
 
+Windows 用户还可在[接入助手](/quick-connect#auto)中选择 **Claude → 全自动导入**。成功后从系统托盘完全退出 Claude，再打开。macOS 的自动导入只配置 Claude Code，桌面版请用下方的 [Gateway 配置](#claude-desktop-gateway)或 CC Switch。
+
 <a id="claude-desktop-ccswitch"></a>
 
 ## 用 CC Switch 配置

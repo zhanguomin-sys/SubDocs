@@ -24,7 +24,7 @@ curl -fsSL https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/installation/in
 
 ## 2. 准备国产模型分组的 Key
 
-在后台创建 **国产模型大全 0.45x** 分组的 Key（创建方法看 [快速开始](/quick-start)）。下面的模型可以共用这把 Key。
+在后台创建 **国产模型大全 0.45x** 分组的 Key（创建方法看[准备 API 密钥](/quick-start#key)）。下面的模型可以共用这把 Key。
 
 | 分组 | 模型 ID | 识图 |
 | --- | --- | --- |

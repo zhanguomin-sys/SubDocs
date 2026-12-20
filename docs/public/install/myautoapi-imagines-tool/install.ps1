@@ -44,8 +44,8 @@ function Download-WithPercent {
     }
 }
 
-$ReleaseRevision = "V0.9.11"
-$ReleaseBase = "https://docs.myautoapi.com/install/myautoapi-imagines-tool/releases/v0.9.11"
+$ReleaseRevision = "V0.13.0"
+$ReleaseBase = "https://docs.myautoapi.com/install/myautoapi-imagines-tool/releases/v0.13.0"
 $Architecture = if ([string]::IsNullOrWhiteSpace($env:PROCESSOR_ARCHITEW6432)) {
     $env:PROCESSOR_ARCHITECTURE
 } else {
@@ -53,10 +53,10 @@ $Architecture = if ([string]::IsNullOrWhiteSpace($env:PROCESSOR_ARCHITEW6432)) {
 }
 
 if ($Architecture.ToUpperInvariant() -ne "AMD64") {
-    throw ("安装失败：V0.9.11 仅支持 64 位 x64 Windows，当前架构为 " + $Architecture + "。")
+    throw ("安装失败：V0.13.0 仅支持 64 位 x64 Windows，当前架构为 " + $Architecture + "。")
 }
-$Artifact = "myautoapi-imagines-tool-v0.9.11-windows-amd64.exe"
-$ExpectedSha256 = "13308366b50bfd51768b3548bdc2d2c85317c300124a674405ff1b72d704dc94"
+$Artifact = "myautoapi-imagines-tool-v0.13.0-windows-amd64.exe"
+$ExpectedSha256 = "906cfda90b79b4d2de466c619897a025beccba64b49c31544435dd1a2385bf3a"
 
 $ToolCodexHome = if ([string]::IsNullOrWhiteSpace($env:CODEX_HOME)) { Join-Path $HOME ".codex" } else { $env:CODEX_HOME }
 $InstalledReleasePath = Join-Path $ToolCodexHome "tools\myautoapi-imagines-tool\RELEASE"
@@ -65,14 +65,17 @@ $NeedsDownload = $true
 $BinaryPath = $InstalledBinaryPath
 $TemporaryRoot = $null
 $DedicatedImageKey = $null
+$PreviousOutputEncoding = $OutputEncoding
 
 try {
+    # Windows PowerShell 5.1 defaults to ASCII for native pipeline input.
+    $OutputEncoding = [Text.UTF8Encoding]::new($false)
     if ((Test-Path -LiteralPath $InstalledReleasePath -PathType Leaf) -and (Test-Path -LiteralPath $InstalledBinaryPath -PathType Leaf)) {
-        $InstalledRelease = (Get-Content -LiteralPath $InstalledReleasePath -Raw).Trim()
+        $InstalledRelease = ([string](Get-Content -LiteralPath $InstalledReleasePath -Raw)).Trim()
         if ($InstalledRelease -eq $ReleaseRevision) {
             $InstalledSha256 = (Get-FileHash -LiteralPath $InstalledBinaryPath -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($InstalledSha256 -eq $ExpectedSha256) {
-                Write-Output "中转站生图工具 $ReleaseRevision 已是最新版，无需下载，继续配置画图 Key。"
+                Write-Output "中转站生图工具 $ReleaseRevision 已是最新版，无需下载，正在核对安装文件。"
                 $NeedsDownload = $false
             }
         }
@@ -82,23 +85,65 @@ try {
         $TemporaryRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("myautoapi-imagines-tool-" + [System.Guid]::NewGuid().ToString("N"))
         $BinaryPath = Join-Path $TemporaryRoot $Artifact
         New-Item -ItemType Directory -Path $TemporaryRoot | Out-Null
-        Download-WithPercent -Uri "$ReleaseBase/$Artifact" -Destination $BinaryPath -Activity "正在下载中转站生图工具 V0.9.11"
+        Download-WithPercent -Uri "$ReleaseBase/$Artifact" -Destination $BinaryPath -Activity "正在下载中转站生图工具 V0.13.0"
         $ActualSha256 = (Get-FileHash -LiteralPath $BinaryPath -Algorithm SHA256).Hash.ToLowerInvariant()
         if ($ActualSha256 -ne $ExpectedSha256) {
             throw "安装程序 SHA-256 校验不通过，已停止安装。"
         }
     }
 
-    Write-Host "现在需要填写‘专门画图分组’的 Key。"
-    Write-Host "请勿填写编程分组 Key；输入仅用于本机生图工具。"
+    # Only the native installer reads the saved credential. A shared legacy
+    # configuration must not silently switch to an old dedicated credential.
+    $ToolDirectory = Split-Path -Parent $InstalledBinaryPath
+    $SourceMarker = Join-Path $ToolDirectory "key-source"
+    $SavedPath = Join-Path $ToolDirectory "api-key"
+    $CanKeep = $false
+    if (Test-Path -LiteralPath $SavedPath -PathType Leaf) {
+        $SavedFile = Get-Item -LiteralPath $SavedPath -Force
+        $CanKeep = $SavedFile.Length -gt 0 -and -not ($SavedFile.Attributes -band [IO.FileAttributes]::ReparsePoint)
+    }
+    if (Test-Path -LiteralPath $SourceMarker) {
+        $SourceFile = Get-Item -LiteralPath $SourceMarker -Force
+        $CanKeep = $CanKeep -and -not $SourceFile.PSIsContainer -and
+            -not ($SourceFile.Attributes -band [IO.FileAttributes]::ReparsePoint) -and
+            ([IO.File]::ReadAllText($SourceMarker).Trim() -ceq "dedicated-image-key")
+    }
+
+    if ($CanKeep) {
+        Write-Host "已保存专门画图分组 Key。直接回车保留原 Key，粘贴新 Key 可替换。"
+    } else {
+        Write-Host "现在需要填写专门画图分组的 Key。"
+    }
+    Write-Host "请勿填写编程分组 Key。输入仅用于本机生图工具。"
     do {
-        $DedicatedImageKey = Read-Host "请输入专门画图分组 Key"
+        if ([Console]::IsInputRedirected) {
+            # Read exactly one line. Read-Host -AsSecureString needs a console.
+            Write-Host "请输入专门画图分组 Key"
+            $DedicatedImageKey = [Console]::ReadLine()
+            if ($null -eq $DedicatedImageKey) {
+                throw "未收到专门画图分组 Key，已停止安装。"
+            }
+        } else {
+            $MaskedInput = Read-Host "请输入专门画图分组 Key（输入时隐藏）" -AsSecureString
+            try {
+                $DedicatedImageKey = [Net.NetworkCredential]::new("", $MaskedInput).Password
+            } finally {
+                $MaskedInput.Dispose()
+            }
+        }
+        if ($CanKeep -and $DedicatedImageKey.Length -eq 0) {
+            break
+        }
         if ([string]::IsNullOrWhiteSpace($DedicatedImageKey)) {
             Write-Host "Key 不能为空，请重新输入。"
         }
     } while ([string]::IsNullOrWhiteSpace($DedicatedImageKey))
 
-    $DedicatedImageKey | & $BinaryPath install --key-stdin @args
+    if ($CanKeep -and $DedicatedImageKey.Length -eq 0) {
+        & $BinaryPath install --keep-key
+    } else {
+        $DedicatedImageKey | & $BinaryPath install --key-stdin
+    }
     if ($LASTEXITCODE -ne 0) {
         throw "安装程序返回退出码 $LASTEXITCODE。"
     }
@@ -107,6 +152,7 @@ catch {
     throw ("安装失败：" + $_.Exception.Message)
 }
 finally {
+    $OutputEncoding = $PreviousOutputEncoding
     $DedicatedImageKey = $null
     if ($null -ne $TemporaryRoot -and (Test-Path -LiteralPath $TemporaryRoot)) {
         Remove-Item -LiteralPath $TemporaryRoot -Recurse -Force

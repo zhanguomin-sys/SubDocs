@@ -18,7 +18,7 @@ npm install -g @google/gemini-cli
 
 ## 2. 准备 Gemini 分组的 Key
 
-Key 的分组选 **Gemini 分组**（创建方法看 [快速开始](/quick-start)）。
+Key 的分组选 **Gemini 分组**（创建方法看[准备 API 密钥](/quick-start#key)）。
 
 MyAutoAPI 的 Gemini 分组按 token 计费，当前倍率为 **0.8**。Argon、Barium、Carbon、Hydrogen 和 Neon 均使用这个分组。最新价格和可用模型见 [模型价格](/models)。Gemini CLI 后台的提示补全、分类等请求使用的 `gemini-2.5-flash-lite` 也在这个分组里。
 

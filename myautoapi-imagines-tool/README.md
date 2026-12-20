@@ -2,9 +2,19 @@
 
 这是供 Codex 使用的 MyAutoAPI 原生图片工具，支持文生图、参考图、修图、多图和两个 2.6 模型的 GIF 文生图。普通任务默认使用 `gpt-image-2.6-flare`，明确要求高清、精修或重要成品时使用 `gpt-image-2.6-sunburst`。
 
-## 当前发布来源
+## v0.13.0 异步版
 
-当前正式制品以 [youdaowudao/subdocs](https://github.com/youdaowudao/subdocs) 固定提交 `af1c363279957b289bdbf1593a2031c900470919` 的 V0.9.7 原生程序为基础，经 MyAutoAPI 品牌和域名迁移后发布。本目录保留的 Go/Python 源码供历史参考。
+本站下载目录的最新候选版本来自 Mac 接入助手使用的独立 Go 工程。源码、脚本、归档和复现说明见[部署说明](../DEPLOYMENT.md)。旧工程继续保留，避免丢失历史版本及验证资料。
+
+GPT Image 和 Gemini 生图均默认异步提交。客户端保留任务号，等待中断后通过 `resume` 查询原单。安装脚本支持 Windows x64、Linux x64 和两种 Mac 架构。首次安装需提供独立画图密钥，原有专用密钥可按提示保留。由 v0.9.11 升级时使用稳定安装入口。新技能位置为 `skills/myautoapi-image-video/`。
+
+---
+
+以下为历史版本记录，仅适用于 v0.9.7。
+
+## v0.9.7 发布来源
+
+该版制品以 [youdaowudao/subdocs](https://github.com/youdaowudao/subdocs) 固定提交 `af1c363279957b289bdbf1593a2031c900470919` 的 V0.9.7 原生程序为基础，经 MyAutoAPI 品牌和域名迁移后发布。本目录保留的 Go/Python 源码供历史参考。
 
 迁移脚本为 `release/port_upstream.py`。它先核对四个平台的固定上游 SHA-256，再等长替换 `usegoodai`、`UseGoodAI`、`USEGOODAI`，同时迁移工具名、安装目录、Skill、全局规则和固定网络入口。Apple Silicon 程序原有的 ad-hoc 签名分页哈希会重新计算，文件结构和长度保持不变。`release/upstream-port.json` 记录来源提交、输入和输出哈希、替换数量及签名分页数量，便于复现和核对。
 
