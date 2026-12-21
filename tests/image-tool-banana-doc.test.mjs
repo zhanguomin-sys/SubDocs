@@ -77,18 +77,23 @@ test('keeps image install instructions scoped to MyAutoAPI image tooling', () =>
   assert.doesNotMatch(imageToolDocSource + paramsSource, /usegoodai|本站已验证/i)
 })
 
-test('keeps the four primary sidebar paths in the requested order and visually numbered', () => {
-  assert.match(
-    configSource,
-    /'quick-start\.md',\s*'codex-cc-switch\.md',\s*'image-video-group-image\.md',\s*'codex-models\.md',[\s\S]*?'clients'/,
-  )
+test('numbers the same five primary links in the sidebar and on the home page', () => {
+  const pages = ['quick-connect', 'quick-start', 'codex-cc-switch', 'image-video-group-image', 'codex-models']
+  const priority = configSource.match(/manualSortFileNameByPriority:\s*\[([^\]]+)\]/)[1]
+  const order = Array.from(priority.matchAll(/'([^']+)'/g), match => match[1])
+  assert.deepEqual(order.slice(0, pages.length), pages.map(page => page + '.md'))
   assert.match(configSource, /frontmatterTitleFieldName:\s*'sidebarTitle'/)
   assert.match(ccSwitchSource, /^sidebarTitle:\s*CC Switch 接入$/m)
-  assert.match(customCssSource, /\.link\[href='\/quick-start\.html'\]::before\s*\{[\s\S]*?content:\s*'1\.'/)
-  assert.match(customCssSource, /\.link\[href='\/codex-cc-switch\.html'\]::before\s*\{[\s\S]*?content:\s*'2\.'/)
-  assert.match(customCssSource, /\.link\[href='\/image-video-group-image\.html'\]::before\s*\{[\s\S]*?content:\s*'3\.'/)
-  assert.match(customCssSource, /\.link\[href='\/codex-models\.html'\]::before\s*\{[\s\S]*?content:\s*'4\.'/)
-  assert.match(customCssSource, /\.VPSidebar \.link\[href='\/codex-cc-switch\.html'\] \.text/)
+
+  const home = readFileSync(new URL('../docs/index.md', import.meta.url), 'utf8')
+  const cards = home.matchAll(/<a class="home-entry\b[^"]*" href="\/([^"]+)"/g)
+  assert.deepEqual(Array.from(cards, match => match[1]), pages)
+  const numbered = customCssSource.split('}').filter(rule => rule.includes('counter-increment: guide-step'))
+  const sidebar = numbered.find(rule => rule.includes('.VPSidebar'))
+  const homeCards = numbered.find(rule => rule.includes('.home-entry > span::before'))
+  for (const page of pages) assert.ok(sidebar.includes(`.link[href='/${page}.html']::before`))
+  for (const rule of [sidebar, homeCards]) assert.match(rule, /content:\s*counter\(guide-step\)/)
+  assert.match(customCssSource, /\.VPSidebar \.link\[href='\/quick-connect\.html'\] \{[^}]*background:/)
   assert.match(customCssSource, /white-space:\s*nowrap/)
   assert.match(quickStartSource, /\[安装生图工具\]\(\/image-video-group-image\)/)
 })

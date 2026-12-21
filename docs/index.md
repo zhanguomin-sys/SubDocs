@@ -6,26 +6,31 @@ outline: false
 
 # MyAutoAPI.com 中转站教程
 
-Windows 和 macOS 用户可以[下载接入助手](/quick-connect)，同时配置 Codex 和生图工具，也可单独接入 Claude 或 Antigravity。Linux 用户请看[终端接入](/quick-start#terminal)。
+Windows 和 macOS 用户可以[下载接入助手](/quick-connect)。Linux 用户请看[终端接入](/quick-start#terminal)。
 
 <div class="home-entry-grid">
-  <a class="home-entry home-entry--main" href="/quick-start">
-    <span>1. 新手入口</span>
+  <a class="home-entry home-entry--main" href="/quick-connect">
+    <span>Windows 和 macOS</span>
+    <strong>接入助手</strong>
+    <p>一键配置 Codex 和生图工具，也可单独接入 Claude 或 Antigravity。</p>
+  </a>
+  <a class="home-entry" href="/quick-start">
+    <span>新手入口</span>
     <strong>快速开始</strong>
     <p>用接入助手或终端配置 Codex，发送第一条消息。</p>
   </a>
   <a class="home-entry home-entry--switch" href="/codex-cc-switch">
-    <span>2. 图形化接入</span>
+    <span>图形化接入</span>
     <strong>CC Switch 接入</strong>
     <p>在 MyAutoAPI 和官方账号配置之间切换。</p>
   </a>
   <a class="home-entry home-entry--image" href="/image-video-group-image">
-    <span>3. 在 Codex 中生图</span>
+    <span>在 Codex 中生图</span>
     <strong>安装生图工具</strong>
     <p>让 Codex 直接生成、修改图片，并在对话中展示成品。</p>
   </a>
   <a class="home-entry home-entry--models" href="/codex-models">
-    <span>4. 扩展模型选择</span>
+    <span>扩展模型选择</span>
     <strong>导入国产模型</strong>
     <p>一键把国产模型加入 Codex 模型列表，保留原有 GPT 配置。</p>
   </a>

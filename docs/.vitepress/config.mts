@@ -49,11 +49,11 @@ export default withSidebar(config, {
   includeFolderIndexFile: false,
   excludeByGlobPattern: ['buy.md', 'models.md', 'radar.md'],
   manualSortFileNameByPriority: [
+    'quick-connect.md',
     'quick-start.md',
     'codex-cc-switch.md',
     'image-video-group-image.md',
     'codex-models.md',
-    'quick-connect.md',
     'codex-chinese.md',
     'models.md',
     'codex',
