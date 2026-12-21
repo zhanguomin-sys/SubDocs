@@ -71,7 +71,7 @@ curl -fsSL https://docs.myautoapi.com/install/myautoapi-codex-installer/install.
 <details>
 <summary>脚本会修改什么？</summary>
 
-脚本会下载并校验临时检查工具，在隔离目录读取本机 Codex 的内置模型。读取失败时会停止，保留原配置。检查通过后，脚本会尝试关闭客户端，备份原配置，再写入 MyAutoAPI 接口、模型和登录设置。Windows 还会保存当前用户的 `MYAUTOAPI_CODEX_KEY`，供助手读取。
+脚本会下载并校验约 3 MB 的临时检查工具，在隔离目录读取本机 Codex 的内置模型。工具提供 Windows x64、macOS 12 及以上（Apple 芯片和 Intel）、Linux x64 和 ARM64 版本。读取失败时会停止，保留原配置。检查通过后，脚本会尝试关闭客户端，备份原配置，再写入 MyAutoAPI 接口、模型和登录设置。Windows 还会保存当前用户的 `MYAUTOAPI_CODEX_KEY`，供助手读取。
 
 默认模型为 `gpt-6.2-sol`，推理强度为 `xhigh`。脚本只检查并补齐 `gpt-6.1-terra`、`gpt-6.1-sol`、`gpt-6.2-sol`、`gpt-6.2-astra` 和 `gpt-6.3-astra`。补入的 GPT-6.3-Astra 排在列表首位，客户端支持时会包含 Persistent 选项。已内置的模型保留原有顺序和设置。
 

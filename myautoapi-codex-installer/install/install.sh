@@ -703,8 +703,8 @@ prepare_catalog() {
       ;;
   esac
 
-  say "正在下载并校验临时模型检查工具。"
-  if ! curl -q -fsSL --proto '=https' --max-time 120 "$CATALOG_BASE/$artifact" -o "$helper"; then
+  say "正在下载并校验临时模型检查工具（约 3 MB），网速较慢时请稍候。"
+  if ! curl -q -fsSL --proto '=https' --connect-timeout 25 --max-time 600 --speed-limit 1 --speed-time 60 "$CATALOG_BASE/$artifact" -o "$helper"; then
     printf '%s\n' "模型检查工具下载失败，未修改配置。请检查网络后重试。" >&2
     return 1
   fi

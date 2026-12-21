@@ -510,7 +510,7 @@ function Get-CatalogFile([string]$OutputPath) {
   $temp = Join-Path ([IO.Path]::GetTempPath()) ("myautoapi-catalog-" + [Guid]::NewGuid().ToString("N") + ".exe")
   try {
     try {
-      Invoke-WebRequest -Uri $CatalogUrl -OutFile $temp -TimeoutSec 120 -UseBasicParsing -ErrorAction Stop
+      Invoke-WebRequest -Uri $CatalogUrl -OutFile $temp -TimeoutSec 600 -UseBasicParsing -ErrorAction Stop
     } catch {
       throw "模型检查程序下载失败，未修改配置。请检查网络后重试。"
     }
@@ -634,7 +634,7 @@ $ApiKey = Get-CheckedApiKey
 [void][IO.Directory]::CreateDirectory($CodexHome)
 $CatalogTemp = Join-Path $CodexHome (".models.json.tmp." + [Guid]::NewGuid().ToString("N"))
 try {
-  Say "正在下载并校验模型检查程序，读取本机 Codex 原生模型列表。"
+  Say "正在下载并校验临时模型检查工具（约 3 MB），网速较慢时请稍候。"
   $mode = Get-CatalogFile $CatalogTemp
   $staged = if ($mode -ceq 'native') { "" } else { $CatalogTemp }
   $targets = @($ConfigFile, $AuthFile)
