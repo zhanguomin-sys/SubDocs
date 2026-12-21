@@ -29,9 +29,11 @@ node --test tests/*.test.mjs
 
 ### 本地构建来源和验证范围
 
-Windows 助手 v1.3.12 使用已验证的 x64 EXE，内置生图工具 v0.12.1。macOS 助手 v1.3.13 使用已在 [Intel 与 Apple 芯片环境验证的 ZIP](https://github.com/zhanguomin-sys/myautoapi-quick-connect-macos/actions/runs/50621505611)，内置 v0.13.0。后者为临时签名内测版，未做 Apple 公证。Mac 的独立终端入口仍需在目标系统上实测，不能把助手测试当作终端安装测试。
+Windows 助手 v1.3.12 使用已验证的 x64 EXE，内置生图工具 v0.12.1。
 
-终端 v0.13.0 使用与 Mac 助手相同的独立 Go 源码。构建入口为 `myautoapi-imagines-tool/release/build_async.py`。两个位置参数分别是已验证的 Mac 助手源码目录，以及带同名 JSON 的应用 ZIP。源码对应本地提交 `c4e6d66`，源码归档 `MyAutoAPI-macOS-v1.3.13-source.zip` 的 SHA-256 为 `b0de0ed9eb837aedd327ce3cad8a15a5012fd429a53c9a018002fc58a3df6a5b`。源码归档单独保留，不放入站点下载目录。
+macOS 助手 v1.3.18 对应本地提交 `80f3094`，内置生图工具 v0.13.1，已通过 [Intel 与 Apple 芯片启动验证](https://github.com/zhanguomin-sys/myautoapi-quick-connect-macos/actions/runs/50722920653)。站点提供含首次打开说明的通用 ZIP。DMG 超出 [Cloudflare Pages 的 25 MiB 单文件上限](https://developers.cloudflare.com/pages/platform/limits/)，不放入站点。内测版使用临时签名，尚未通过 Apple 公证。Mac 的独立终端入口仍需在目标系统上实测，不能把助手测试当作终端安装测试。
+
+终端 v0.13.0 使用与 Mac 助手 v1.3.13 相同的独立 Go 源码。构建入口为 `myautoapi-imagines-tool/release/build_async.py`。两个位置参数分别是已验证的 Mac 助手源码目录，以及带同名 JSON 的应用 ZIP。源码对应本地提交 `c4e6d66`，源码归档 `MyAutoAPI-macOS-v1.3.13-source.zip` 的 SHA-256 为 `b0de0ed9eb837aedd327ce3cad8a15a5012fd429a53c9a018002fc58a3df6a5b`。源码归档单独保留，不放入站点下载目录。
 
 Windows 和 Linux x64 使用 Go 1.25.0 构建。两个 Mac 程序直接提取已经签名的 Mach-O 架构分片，校验应用包、内嵌程序和各分片签名。构建入口输出版本归档、`current/`、摘要和 `latest.json`。安装脚本需另行核对版本和所有平台的摘要，同步维护 `release/` 和 `docs/public/install/myautoapi-imagines-tool/` 两处脚本。现存 v0.9.11 源码和旧版应用构建工具只用于历史复现。
 

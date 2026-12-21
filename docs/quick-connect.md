@@ -15,7 +15,9 @@ import AssistantDownloads from './.vitepress/theme/components/AssistantDownloads
 
 **Windows** 直接打开 EXE，无需安装。若窗口无法显示，请检查 Microsoft Edge WebView2 是否可用。
 
-**macOS** 在访达中解压 ZIP，将应用拖到「应用程序」后打开。Intel 和 Apple 芯片共用同一个包。内测版使用临时签名，尚未通过 Apple 公证。如果系统拦截，请改用[终端接入](./quick-start#terminal)或 [CC Switch](./codex-cc-switch)，无需关闭系统安全保护。
+**macOS** 在 Mac 上用访达双击解压 ZIP，将 `MyAutoAPI中转快速接入助手.app` 拖到「应用程序」文件夹，再从那里打开。Intel 和 Apple 芯片共用同一个安装包。
+
+macOS 内测版使用临时签名，尚未通过 Apple 公证。若双击后打不开，请看[首次打开说明](#mac-open)，或直接阅读解压后应用旁的 `如无法双击打开，请查看《使用说明》.txt`。
 
 <span id="codex-和-claude"></span>
 <span id="claude-桌面版"></span>
@@ -48,6 +50,16 @@ import AssistantDownloads from './.vitepress/theme/components/AssistantDownloads
 
 已有 Codex 配置且只想添加生图功能，可以在 **Codex → 生图工具** 中粘贴画图分组密钥。Windows 点击 **一键导入生图工具**，macOS 点击 **安装生图工具**。完成后重启 Codex 并新建任务。详见[安装生图工具](./image-video-group-image)。
 
+## macOS 首次打开 {#mac-open}
+
+如果系统提示「无法验证开发者」或「无法检查应用」，请先点「完成」。仅在确认下载来源可信且文件未被篡改后，按以下步骤操作。
+
+1. 打开苹果菜单，选择「系统设置 → 隐私与安全性」。macOS 12 请选「系统偏好设置 → 安全性与隐私 → 通用」。
+2. 找到与本助手对应的提示，点「仍要打开」，按系统提示确认。
+3. 如果助手没有自动启动，回到「应用程序」再次双击打开。
+
+如果系统提示应用「已损坏」或「会损坏电脑」，请停止安装，核对下载来源并查看 [Apple 的安全说明](https://support.apple.com/zh-cn/102445)。也可以改用[终端接入](./quick-start#terminal)或 [CC Switch](./codex-cc-switch)，无需关闭系统安全保护。
+
 <span id="简体中文与更新"></span>
 
 ## 常见问题 {#help}
@@ -56,5 +68,6 @@ import AssistantDownloads from './.vitepress/theme/components/AssistantDownloads
 - **只成功了一项**　使用助手里的重试入口处理未完成的项目。Codex 已能对话时，也可以只打开「生图工具」处理画图密钥。
 - **模型列表过旧或模型无法使用**　回到对应页签重新点击「全自动导入」。如果仍报错，请检查余额和密钥分组，再查看[常见报错](./errors/)。
 - **切换中文**　在 Codex 页点击「一键中文化」。操作会关闭客户端，不需要 API 密钥。macOS 需要 Python 3.9 或更高版本。详见[语言设置](./codex-chinese)。
-- **更新助手**　Windows 可点击右上角「检查更新」。macOS 请在本页下载新版。若迁移到 Intel Mac 后旧生图工具显示「需修复」，请在「生图工具」里点击「修复生图工具」。
+- **更新助手**　Windows 可点击右上角「检查更新」。macOS 请退出旧助手，在本页下载新版，解压后替换「应用程序」里的旧版。若迁移到 Intel Mac 后旧生图工具显示「需修复」，请在「生图工具」里点击「修复生图工具」。
+- **Mac 上的 Codex 只显示几个模型**　打开新版助手，等它检查旧助手配置的模型列表，再完全退出并重新打开 Codex。助手会保留客户端原生模型，只补齐缺少的 GPT 模型。补入的 GPT-6.3-Astra 会排在首位。原生列表齐全后，模型顺序和更新由 Codex 管理。
 - **恢复官方登录**　在 Codex 页点击「恢复官方登录」，完成后重新打开 Codex 并登录官方账号。

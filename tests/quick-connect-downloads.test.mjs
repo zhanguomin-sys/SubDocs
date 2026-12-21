@@ -39,6 +39,13 @@ test('the two assistant manifests point to matching versioned downloads', () => 
       assert.deepEqual(item.architectures, item.image_tool_architectures)
       assert.equal(item.minimum_macos, '12.0')
       assert.equal(item.notarized, false)
+      assert.match(item.guide, /^[^/]+\.txt$/)
+      assert.match(item.guide_sha256, /^[a-f0-9]{64}$/)
+      assert.ok(bytes.includes(item.guide))
+      assert.ok(page.includes(item.guide))
+      assert.ok(text('image-video-group-image.md').includes(
+        `macOS 助手 v${item.version} 内置生图工具 v${item.image_tool_version}`,
+      ))
     }
   }
 })
@@ -54,6 +61,8 @@ test('assistant scope, CLI alternatives and legacy deep links stay discoverable'
   for (const name of ['Codex', 'Claude', 'Antigravity']) assert.ok(guide.includes(`**${name}**`))
   assert.match(guide, /同时接入 Codex 和生图工具/)
   assert.match(guide, /不需要 API 密钥/)
+  assert.ok(quick.includes('](/quick-connect#mac-open)'))
+  assert.ok(guide.includes('{#mac-open}'))
   assert.ok(quick.includes('id="_1-创建本中转站的-api-密钥"'))
   assert.ok(image.includes('id="_1-创建专门画图分组的-api-key"'))
   for (const [page, tool] of [[quick, 'codex-installer'], [image, 'imagines-tool']]) {

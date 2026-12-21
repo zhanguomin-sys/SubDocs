@@ -12,7 +12,7 @@ description: 通过接入助手或终端在 Codex 中安装 MyAutoAPI 生图工�
 - **首次接入 Codex**　[下载接入助手](/quick-connect)，选择 **Codex → 全自动导入**。助手会同时配置对话和生图，按浏览器提示登录后，回到助手查看两项结果。
 - **只安装生图工具**　打开 **Codex → 生图工具**，粘贴[画图分组密钥](#key)。Windows 点击「一键导入生图工具」，macOS 点击「安装生图工具」。这样可以保留当前的对话配置。
 
-Windows 助手 v1.3.12 内置生图工具 v0.12.1，macOS 助手 v1.3.13 内置 v0.13.0。两者都支持服务器异步生图。需要在 Windows 上使用 v0.13.0 时，可通过下面的终端入口升级。
+Windows 助手 v1.3.12 内置生图工具 v0.12.1，macOS 助手 v1.3.18 内置生图工具 v0.13.1。两者都支持服务器异步生图。需要在 Windows 上使用 v0.13.0 时，可通过下面的终端入口升级。
 
 ## 用终端安装或升级 {#terminal}
 
@@ -115,7 +115,7 @@ curl -fsSL https://docs.myautoapi.com/install/myautoapi-imagines-tool/install.sh
 | 位置 | 内容 |
 | --- | --- |
 | `tools/myautoapi-imagines-tool/` | 工具程序和专门画图 Key |
-| `skills/myautoapi-image-video/` | v0.13.0 的生图与视频 Skill（从旧版升级时自动迁移） |
+| `skills/myautoapi-image-video/` | 生图与视频 Skill（从旧版升级时自动迁移） |
 | `AGENTS.md` | 追加生图规则，不改动原有内容 |
 | `rules/myautoapi-imagines-tool.rules` | 原生工具命令放行规则，在 Codex 启动时加载 |
 

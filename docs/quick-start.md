@@ -15,7 +15,8 @@ Windows 和 macOS 用户可以用接入助手一次配好对话和生图。Linux
 
 已导入生图工具的用户可以直接[试着生成第一张图](/image-video-group-image#try)。如果只有生图工具接入失败，按[安装生图工具](/image-video-group-image)单独处理即可。
 
-只需要对话、想指定 GPT 分组，或想接入 Claude 和 Antigravity，请看[接入助手的使用说明](/quick-connect#auto)。
+- Mac 上双击助手打不开？请看[首次打开说明](/quick-connect#mac-open)。
+- 只需要对话、想指定 GPT 分组，或想接入 Claude 和 Antigravity？请看[接入助手的使用说明](/quick-connect#auto)。
 
 ## 终端接入 {#terminal}
 
