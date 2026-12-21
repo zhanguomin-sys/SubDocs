@@ -4,12 +4,11 @@ set -euo pipefail
 CODEX_BASE_URL="https://api.myautoapi.com"
 CODEX_MODEL="gpt-6.2-sol"
 CODEX_REASONING_EFFORT="xhigh"
-CATALOG_URL="https://docs.myautoapi.com/install/myautoapi-codex-installer/myautoapi-models-e7092059dcf0.json"
-CATALOG_SHA256="e7092059dcf0401f7103a6ff6e25830ae8361a4761281b0b2fb790a9a2b7cd8c"
+CATALOG_BASE="https://docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v1"
 CODEX_HOME="$HOME/.codex"
 CONFIG_FILE="$CODEX_HOME/config.toml"
 AUTH_FILE="$CODEX_HOME/auth.json"
-CATALOG_FILE="$CODEX_HOME/myautoapi-five-models.json"
+CATALOG_FILE=""
 USAGE_URL="$CODEX_BASE_URL/v1/usage"
 read_clipboard=false
 key_state=unknown
@@ -160,14 +159,15 @@ backup_if_exists() {
     stamp="$(date +%Y%m%d%H%M%S)"
     backup="$path.bak.$stamp"
     suffix=1
-    while [ -e "$backup" ]; do
+    while [ -e "$backup" ] || [ -L "$backup" ]; do
       backup="$path.bak.$stamp.$suffix"
       suffix=$((suffix + 1))
     done
-    cp "$path" "$backup"
+    cp "$path" "$backup" || return 1
     if [ "$private_backup" = "true" ]; then
       chmod 600 "$backup" 2>/dev/null || true
     fi
+    printf '%s' "$backup"
   fi
 }
 
@@ -533,7 +533,7 @@ obtain_api_key() {
 # 导入时 config.toml 写入 model_provider、model、model_reasoning_effort，以及作为第一个段的
 # [model_providers.OpenAI]，并写入旧会话使用的 [model_providers.myautoapi]。
 # 删掉的内容：开头的 review_model、以前版本写的完全访问和沙箱
-# 设置、推理强度、旧的 model_catalog_json（重新接入后国产模型照旧要再导入）、
+# 设置、推理强度、旧的 model_catalog_json（不覆盖原自定义文件）、
 # profile（会盖过 model 的设置）、会让 Key 不生效的登录设置 forced_login_method 和
 # cli_auth_credentials_store；所有接口段 [model_providers.*]，包括写成
 # model_providers.xx = 或 {…} 形式的。其它内容原样保留（包括 Codex App 设置沙箱时写的
@@ -667,7 +667,10 @@ codex_config() {
       table_end = table_count
       while (table_end >= table_start && table[table_end] ~ /^[ \t]*$/) table_end--
 
-      out = "model_provider = \"OpenAI\"" newline "model = \"" model "\"" newline "model_reasoning_effort = \"" reasoning_effort "\"" newline "model_catalog_json = \"" ENVIRON["MYAUTOAPI_CATALOG_VALUE"] "\""
+      out = "model_provider = \"OpenAI\"" newline "model = \"" model "\"" newline "model_reasoning_effort = \"" reasoning_effort "\""
+      if (ENVIRON["MYAUTOAPI_CATALOG_VALUE"] != "") {
+        out = out newline "model_catalog_json = \"" ENVIRON["MYAUTOAPI_CATALOG_VALUE"] "\""
+      }
       for (i = root_start; i <= root_end; i++) out = out newline root[i]
       out = out newline newline "[model_providers.OpenAI]" newline "name = \"OpenAI\"" newline "base_url = \"" base_url "\"" newline "wire_api = \"responses\"" newline "requires_openai_auth = true"
       # 旧会话按 provider ID 恢复，两个 ID 都使用本次写入的 API Key。
@@ -682,57 +685,123 @@ codex_config() {
 }
 
 prepare_catalog() {
-  mkdir -p "$CODEX_HOME"
-  umask 077
-  catalog_temp="$(mktemp "$CODEX_HOME/.models.json.tmp.XXXXXX")"
-  if ! curl -fsSL --max-time 30 "$CATALOG_URL" -o "$catalog_temp"; then
-    printf '%s\n' "下载模型列表失败，请重新运行安装命令。" >&2
+  local system machine artifact expected actual mode
+  local helper="$stage/catalog"
+  system="$(uname -s)"
+  machine="$(uname -m)"
+  if [ "$system/$machine" = Darwin/x86_64 ] && [ "$(sysctl -in sysctl.proc_translated 2>/dev/null || true)" = 1 ]; then
+    machine=arm64
+  fi
+  case "$system/$machine" in
+    Darwin/arm64) artifact=catalog-darwin-arm64; expected="4b77109e8ea31f4431de81af336fc9bec3ef30da1e6a64b8908b331d0dffe0fd" ;;
+    Darwin/x86_64) artifact=catalog-darwin-amd64; expected="e5c9e635de2453e8ba3c1a4bbb5413394193f1a58f28630173d479eff51adb20" ;;
+    Linux/arm64|Linux/aarch64) artifact=catalog-linux-arm64; expected="dda066b3eed3356e2b47690d3b5a59f77e65b921c5d26633831e19d1a7e2d27d" ;;
+    Linux/x86_64|Linux/amd64) artifact=catalog-linux-amd64; expected="8e103dba5bbab446fdfcd95fa928bde125ed112872e8c353b5d948379f978799" ;;
+    *)
+      printf '暂不支持 %s/%s，未修改配置。\n' "$system" "$machine" >&2
+      return 1
+      ;;
+  esac
+
+  say "正在下载并校验临时模型检查工具。"
+  if ! curl -q -fsSL --proto '=https' --max-time 120 "$CATALOG_BASE/$artifact" -o "$helper"; then
+    printf '%s\n' "模型检查工具下载失败，未修改配置。请检查网络后重试。" >&2
     return 1
   fi
-  local actual_hash
   if command -v sha256sum >/dev/null 2>&1; then
-    actual_hash="$(sha256sum "$catalog_temp")"
+    actual="$(sha256sum < "$helper")"
   elif command -v shasum >/dev/null 2>&1; then
-    actual_hash="$(shasum -a 256 "$catalog_temp")"
+    actual="$(shasum -a 256 < "$helper")"
   else
-    printf '%s\n' "未找到 SHA-256 校验工具，无法安装模型列表。" >&2
+    printf '%s\n' "未找到 SHA-256 校验工具，未修改配置。" >&2
     return 1
   fi
-  if [ "${actual_hash%% *}" != "$CATALOG_SHA256" ]; then
-    printf '%s\n' "模型列表校验失败，请重新运行安装命令。" >&2
+  if [ "${actual%% *}" != "$expected" ]; then
+    printf '%s\n' "模型检查工具校验失败，未修改配置。请重新运行安装命令。" >&2
+    return 1
+  fi
+
+  # 不向检查工具传递登录信息或终端输入。先确认结果，再关闭客户端。
+  chmod 700 "$helper"
+  if ! mode="$(/usr/bin/env -i HOME="$HOME" PATH="$PATH" LANG="${LANG:-en_US.UTF-8}" TMPDIR="${TMPDIR:-/tmp}" \
+    "$helper" --home "$CODEX_HOME" --output "$stage/myautoapi-native-models.json" </dev/null 3<&-)"; then
+    printf '%s\n' "无法读取 Codex 原生模型列表，未修改配置。请安装或更新 Codex 后重试。" >&2
+    return 1
+  fi
+  case "$mode" in
+    native)
+      say "原生模型已齐全，将使用 Codex 自带的模型列表。"
+      return 0
+      ;;
+    merged|merged-no-persistent)
+      if [ -f "$stage/myautoapi-native-models.json" ] && [ -s "$stage/myautoapi-native-models.json" ] &&
+         [ ! -L "$stage/myautoapi-native-models.json" ]; then
+        CATALOG_FILE="$CODEX_HOME/myautoapi-native-models.json"
+        say "将保留 Codex 原生模型并补齐缺失项。更新 Codex 后可重新运行本命令刷新列表。"
+        if [ "$mode" = merged-no-persistent ]; then
+          say "未确认当前 Codex 支持 Persistent，补入的 GPT-6.3-Astra 将保留 Ultra。"
+        fi
+        return 0
+      fi
+      ;;
+  esac
+  printf '%s\n' "模型检查结果异常，未修改配置。请更新 Codex 后重试。" >&2
+  return 1
+}
+
+check_target() {
+  if [ -L "$1" ] || { [ -e "$1" ] && [ ! -f "$1" ]; }; then
+    printf '目标不是普通文件，已停止写入：%s\n' "$1" >&2
     return 1
   fi
 }
 
+restore_if_moved() {
+  local staged="$1" target="$2" backup="$3"
+  if [ ! -e "$staged" ]; then
+    if [ -n "$backup" ]; then
+      cp "$backup" "$staged" && mv -f "$staged" "$target"
+    else
+      rm -f "$target"
+    fi
+  fi
+}
+
+cleanup_install() {
+  # 所有移动都在同一文件系统内。config.toml 最后提交，仍在暂存目录时回滚前两项。
+  if [ "$committing" = true ] && [ -f "$stage/config.toml" ]; then
+    restore_if_moved "$stage/auth.json" "$AUTH_FILE" "$auth_backup" ||
+      printf '%s\n' "登录配置未能自动恢复，请检查备份。" >&2
+    if [ -n "$CATALOG_FILE" ]; then
+      restore_if_moved "$stage/myautoapi-native-models.json" "$CATALOG_FILE" "$catalog_backup" ||
+        printf '%s\n' "模型列表未能自动恢复，请检查备份。" >&2
+    fi
+  fi
+  rm -f "$stage/catalog" "$stage/myautoapi-native-models.json" "$stage/config.toml" "$stage/auth.json"
+  rmdir "$stage"
+}
+
 write_codex_files() {
   local api_key="$1"
-  local escaped_key
-  local config_temp=""
-  local auth_temp=""
   local old_config="/dev/null"
-
-  escaped_key="$(json_escape "$api_key")"
-  mkdir -p "$CODEX_HOME"
-  umask 077
-  config_temp="$(mktemp "$CODEX_HOME/.config.toml.tmp.XXXXXX")"
-  auth_temp="$(mktemp "$CODEX_HOME/.auth.json.tmp.XXXXXX")"
-
-  trap 'rm -f "${config_temp:-}" "${auth_temp:-}"' RETURN
-
   if [ -f "$CONFIG_FILE" ]; then
     old_config="$CONFIG_FILE"
   fi
-  codex_config "$old_config" > "$config_temp"
-  printf '{\n  "OPENAI_API_KEY": "%s"\n}\n' "$escaped_key" > "$auth_temp"
+  codex_config "$old_config" > "$stage/config.toml"
+  printf '{\n  "OPENAI_API_KEY": "%s"\n}\n' "$(json_escape "$api_key")" > "$stage/auth.json"
 
-  backup_if_exists "$CONFIG_FILE"
-  backup_if_exists "$AUTH_FILE" true
-  backup_if_exists "$CATALOG_FILE"
-  mv -f "$catalog_temp" "$CATALOG_FILE"
-  mv -f "$config_temp" "$CONFIG_FILE"
-  mv -f "$auth_temp" "$AUTH_FILE"
-  chmod 600 "$AUTH_FILE" 2>/dev/null || true
-  trap - RETURN
+  # 重复执行时不改动相同的合并文件，也不覆盖旧的固定目录。
+  backup_if_exists "$CONFIG_FILE" >/dev/null
+  auth_backup="$(backup_if_exists "$AUTH_FILE" true)"
+  if [ -n "$CATALOG_FILE" ] && ! cmp -s "$stage/myautoapi-native-models.json" "$CATALOG_FILE"; then
+    catalog_backup="$(backup_if_exists "$CATALOG_FILE")"
+    committing=true
+    mv -f "$stage/myautoapi-native-models.json" "$CATALOG_FILE"
+  fi
+  committing=true
+  mv -f "$stage/auth.json" "$AUTH_FILE"
+  mv -f "$stage/config.toml" "$CONFIG_FILE"
+  committing=false
 }
 
 main() {
@@ -760,11 +829,22 @@ main() {
   local api_key
   obtain_api_key api_key
 
-  catalog_temp=""
-  trap 'rm -f "${catalog_temp:-}"' EXIT
+  umask 077
+  mkdir -p "$CODEX_HOME"
+  stage="$(mktemp -d "$CODEX_HOME/.myautoapi-install.XXXXXX")"
+  committing=false
+  catalog_backup=""
+  auth_backup=""
+  trap cleanup_install EXIT
   prepare_catalog
+  check_target "$CONFIG_FILE"
+  check_target "$AUTH_FILE"
+  if [ -n "$CATALOG_FILE" ]; then
+    check_target "$CATALOG_FILE"
+  fi
   stop_running_clients
   write_codex_files "$api_key"
+  cleanup_install
   trap - EXIT
 
   say ""

@@ -3,14 +3,14 @@ $ErrorActionPreference = "Stop"
 $CodexBaseUrl = "https://api.myautoapi.com"
 $CodexModel = "gpt-6.2-sol"
 $CodexReasoningEffort = "xhigh"
-$CatalogUrl = "https://docs.myautoapi.com/install/myautoapi-codex-installer/myautoapi-models-e7092059dcf0.json"
-$CatalogSha256 = "e7092059dcf0401f7103a6ff6e25830ae8361a4761281b0b2fb790a9a2b7cd8c"
+$CatalogUrl = "https://docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v1/catalog-windows-amd64.exe"
+$CatalogSha256 = "c9045a33db1ec07a6539516094acc66770b4edc8ef9196e94511f7395889c49a"
 $UsageUrl = "$CodexBaseUrl/v1/usage"
 
 $CodexHome = Join-Path $HOME ".codex"
 $ConfigFile = Join-Path $CodexHome "config.toml"
 $AuthFile = Join-Path $CodexHome "auth.json"
-$CatalogFile = Join-Path $CodexHome "myautoapi-five-models.json"
+$CatalogFile = Join-Path $CodexHome "myautoapi-native-models.json"
 $AssistantKeyVariable = "MYAUTOAPI_CODEX_KEY"
 $UseAssistantKey = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
 
@@ -136,7 +136,7 @@ function Show-WritePlan {
   }
 
   Say ""
-  Say "检测到已有配置，会先备份；config.toml 改写中转站接口和模型，去掉以前写入的完全访问设置和其它接口，其余设置保留。"
+  Say "检测到已有配置，会先备份。接入会更新接口和模型，取消自定义模型列表引用，保留自定义文件，并清理以前写入的完全访问设置和其它接口。"
 }
 
 function Read-ValidatedApiKey {
@@ -403,10 +403,12 @@ function Remove-BlankEnds([System.Collections.Generic.List[string]]$Lines) {
 # model_providers.xx = 或 {…} 形式的。其它内容原样保留（包括 Codex App 设置沙箱时写的
 # [windows]），旧文件另有备份。取舍见 quick-connect/取舍记录.md。
 # 与 install.sh 使用相同的默认模型、推理强度和模型目录。
-function Get-CodexConfig([string]$Old) {
-  $escapedCatalog = ConvertTo-JsonText $CatalogFile
+function Get-CodexConfig([string]$Old, [bool]$UseMerged) {
   $providerId = if ($UseAssistantKey) { "myautoapi" } else { "OpenAI" }
-  $root = "model_provider = `"$providerId`"`nmodel = `"$CodexModel`"`nmodel_reasoning_effort = `"$CodexReasoningEffort`"`nmodel_catalog_json = `"$escapedCatalog`""
+  $root = "model_provider = `"$providerId`"`nmodel = `"$CodexModel`"`nmodel_reasoning_effort = `"$CodexReasoningEffort`""
+  if ($UseMerged) {
+    $root += "`nmodel_catalog_json = `"$(ConvertTo-JsonText $CatalogFile)`""
+  }
   $openAIProvider = "[model_providers.OpenAI]`nname = `"OpenAI`"`nbase_url = `"$CodexBaseUrl`"`nwire_api = `"responses`"`nrequires_openai_auth = true"
   $myAutoApiProvider = if ($UseAssistantKey) {
     "[model_providers.myautoapi]`nname = `"MyAutoAPI`"`nbase_url = `"$CodexBaseUrl/v1`"`nwire_api = `"responses`"`nenv_key = `"$AssistantKeyVariable`"`nrequires_openai_auth = false"
@@ -471,20 +473,84 @@ function Get-CodexConfig([string]$Old) {
   return [string]::Join($newline + $newline, $parts)
 }
 
-function Get-CatalogFile {
-  if (-not (Test-Path -LiteralPath $CodexHome)) {
-    New-Item -ItemType Directory -Path $CodexHome -Force | Out-Null
+# 只允许本机路径与系统变量传给模型检查程序。它会另建隔离目录读取 Codex 原生模型。
+function Invoke-CatalogProbe([string]$Helper, [string]$OutputPath) {
+  $info = New-Object System.Diagnostics.ProcessStartInfo
+  $info.FileName = $Helper
+  $info.Arguments = '--home "' + $CodexHome + '" --output "' + $OutputPath + '"'
+  $info.WorkingDirectory = [IO.Path]::GetDirectoryName($Helper)
+  $info.UseShellExecute = $false
+  $info.CreateNoWindow = $true
+  $info.WindowStyle = [Diagnostics.ProcessWindowStyle]::Hidden
+  $info.RedirectStandardInput = $true
+  $info.RedirectStandardOutput = $true
+  $info.RedirectStandardError = $true
+  $info.EnvironmentVariables.Clear()
+  foreach ($name in @('USERPROFILE','HOME','LOCALAPPDATA','APPDATA','ProgramFiles','ProgramFiles(x86)',
+                      'ProgramW6432','SystemRoot','SystemDrive','WINDIR','ComSpec','TEMP','TMP','PATH','PATHEXT')) {
+    $value = [Environment]::GetEnvironmentVariable($name)
+    if ($value) { $info.EnvironmentVariables[$name] = $value }
   }
-  $temp = Join-Path $CodexHome (".models.json.tmp." + [Guid]::NewGuid().ToString("N"))
+  $probe = [Diagnostics.Process]::Start($info)
   try {
-    Invoke-WebRequest -Uri $CatalogUrl -OutFile $temp -TimeoutSec 30 -UseBasicParsing -ErrorAction Stop
-    if ((Get-FileHash -LiteralPath $temp -Algorithm SHA256).Hash -ne $CatalogSha256) {
-      throw "模型目录校验失败，请重新运行安装命令。"
+    $probe.StandardInput.Close()
+    if (-not $probe.WaitForExit(45000)) {
+      $probe.Kill()
+      [void]$probe.WaitForExit(3000)
+      throw "模型检查超时。"
     }
-    return $temp
-  } catch {
+    if ($probe.ExitCode -ne 0) { throw "模型检查失败。" }
+    return $probe.StandardOutput.ReadToEnd().Trim()
+  } finally {
+    $probe.Dispose()
+  }
+}
+
+function Get-CatalogFile([string]$OutputPath) {
+  $temp = Join-Path ([IO.Path]::GetTempPath()) ("myautoapi-catalog-" + [Guid]::NewGuid().ToString("N") + ".exe")
+  try {
+    try {
+      Invoke-WebRequest -Uri $CatalogUrl -OutFile $temp -TimeoutSec 120 -UseBasicParsing -ErrorAction Stop
+    } catch {
+      throw "模型检查程序下载失败，未修改配置。请检查网络后重试。"
+    }
+    if ((Get-FileHash -LiteralPath $temp -Algorithm SHA256).Hash -ne $CatalogSha256) {
+      throw "模型检查程序校验失败，未修改配置。请重新运行安装命令。"
+    }
+    try {
+      $mode = Invoke-CatalogProbe $temp $OutputPath
+    } catch {
+      throw "无法读取 Codex 原生模型列表，未修改配置。请确认已安装或更新 Codex 后重试。"
+    }
+    if ($mode -ceq 'native' -and -not (Test-Path -LiteralPath $OutputPath)) {
+      return $mode
+    }
+    if ($mode -cin @('merged','merged-no-persistent') -and (Test-Path -LiteralPath $OutputPath -PathType Leaf)) {
+      $file = Get-Item -LiteralPath $OutputPath -Force
+      if ($file.Length -gt 0 -and -not ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        return $mode
+      }
+    }
+    throw "模型检查结果无效，未修改配置。请更新 Codex 后重试。"
+  } finally {
     Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue
-    throw
+  }
+}
+
+# 同目录内原子替换，避免目标被占用时先删除旧文件。
+function Set-StagedFile([string]$Source, [string]$Target) {
+  if ([IO.File]::Exists($Target)) {
+    [IO.File]::Replace($Source, $Target, [NullString]::Value)
+  } else {
+    [IO.File]::Move($Source, $Target)
+  }
+}
+
+function Undo-StagedFile([string]$Target, [string]$Backup) {
+  if ($Backup) {
+    Copy-Item -LiteralPath $Backup -Destination $Target -Force
+  } else {
+    Remove-Item -LiteralPath $Target -Force
   }
 }
 
@@ -500,7 +566,7 @@ function Write-CodexFiles([string]$ApiKey, [string]$CatalogTemp) {
     if (Test-Path -LiteralPath $ConfigFile -PathType Leaf) {
       $old = [System.IO.File]::ReadAllText($ConfigFile)
     }
-    $content = Get-CodexConfig $old
+    $content = Get-CodexConfig $old ([bool]$CatalogTemp)
 
     # 固定格式，Windows PowerShell 5.1 和 PowerShell 7 写出的内容一致。
     $escapedKey = ConvertTo-JsonText $ApiKey
@@ -510,27 +576,35 @@ function Write-CodexFiles([string]$ApiKey, [string]$CatalogTemp) {
 
     Backup-IfExists $ConfigFile | Out-Null
     $authBackup = Backup-IfExists $AuthFile
-    Backup-IfExists $CatalogFile | Out-Null
-    Move-Item -LiteralPath $CatalogTemp -Destination $CatalogFile -Force
-    if ($UseAssistantKey) {
-      $previousUserKey = [Environment]::GetEnvironmentVariable($AssistantKeyVariable, "User")
-      [Environment]::SetEnvironmentVariable($AssistantKeyVariable, $ApiKey, "User")
-    }
+    $catalogUpdated = $false
     $authUpdated = $false
+    $keyUpdated = $false
     try {
-      Move-Item -LiteralPath $authTemp -Destination $AuthFile -Force
-      $authUpdated = $true
-      Move-Item -LiteralPath $configTemp -Destination $ConfigFile -Force
-    } catch {
-      if ($UseAssistantKey) {
-        [Environment]::SetEnvironmentVariable($AssistantKeyVariable, $previousUserKey, "User")
+      if ($CatalogTemp -and (-not [IO.File]::Exists($CatalogFile) -or
+          (Get-FileHash -LiteralPath $CatalogFile).Hash -ne (Get-FileHash -LiteralPath $CatalogTemp).Hash)) {
+        $catalogBackup = Backup-IfExists $CatalogFile
+        Set-StagedFile $CatalogTemp $CatalogFile
+        $catalogUpdated = $true
       }
+      if ($UseAssistantKey) {
+        $previousUserKey = [Environment]::GetEnvironmentVariable($AssistantKeyVariable, "User")
+        [Environment]::SetEnvironmentVariable($AssistantKeyVariable, $ApiKey, "User")
+        $keyUpdated = $true
+      }
+      Set-StagedFile $authTemp $AuthFile
+      $authUpdated = $true
+      Set-StagedFile $configTemp $ConfigFile
+    } catch {
+      # 一项恢复失败不能阻止其它文件恢复。保留原始错误和备份。
       if ($authUpdated) {
-        if ($authBackup) {
-          Copy-Item -LiteralPath $authBackup -Destination $AuthFile -Force
-        } else {
-          Remove-Item -LiteralPath $AuthFile -Force
-        }
+        try { Undo-StagedFile $AuthFile $authBackup } catch { Write-Warning "登录配置未能自动恢复，请检查备份。" }
+      }
+      if ($keyUpdated) {
+        try { [Environment]::SetEnvironmentVariable($AssistantKeyVariable, $previousUserKey, "User") }
+        catch { Write-Warning "用户密钥未能自动恢复。" }
+      }
+      if ($catalogUpdated) {
+        try { Undo-StagedFile $CatalogFile $catalogBackup } catch { Write-Warning "模型列表未能自动恢复，请检查备份。" }
       }
       throw
     }
@@ -557,12 +631,35 @@ Say ""
 
 $ApiKey = Get-CheckedApiKey
 
-$CatalogTemp = Get-CatalogFile
+[void][IO.Directory]::CreateDirectory($CodexHome)
+$CatalogTemp = Join-Path $CodexHome (".models.json.tmp." + [Guid]::NewGuid().ToString("N"))
 try {
+  Say "正在下载并校验模型检查程序，读取本机 Codex 原生模型列表。"
+  $mode = Get-CatalogFile $CatalogTemp
+  $staged = if ($mode -ceq 'native') { "" } else { $CatalogTemp }
+  $targets = @($ConfigFile, $AuthFile)
+  if ($staged) { $targets += $CatalogFile }
+  foreach ($target in $targets) {
+    if (Test-Path -LiteralPath $target) {
+      $item = Get-Item -LiteralPath $target -Force
+      if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "配置文件类型异常，未修改配置。"
+      }
+    }
+  }
   $StopResult = Stop-RunningClients
-  Write-CodexFiles -ApiKey $ApiKey -CatalogTemp $CatalogTemp
+  Write-CodexFiles -ApiKey $ApiKey -CatalogTemp $staged
 } finally {
   Remove-Item -LiteralPath $CatalogTemp -Force -ErrorAction SilentlyContinue
+}
+
+if ($mode -ceq 'native') {
+  Say "原生模型已齐全，模型列表将随 Codex 更新。"
+} else {
+  Say "已保留原生模型并补齐缺失项。更新 Codex 后可再次运行快速开始命令以刷新列表。"
+  if ($mode -ceq 'merged-no-persistent') {
+    Say "未能确认客户端支持 Persistent，已保留 Ultra。"
+  }
 }
 
 Say ""

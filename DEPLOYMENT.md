@@ -16,6 +16,8 @@ node --test tests/*.test.mjs
 
 - `docs/public/install/myautoapi-codex-installer/install.ps1`
 - `docs/public/install/myautoapi-codex-installer/install.sh`
+- `docs/public/install/myautoapi-codex-installer/restore.ps1` 和 `restore.sh`
+- `docs/public/install/myautoapi-codex-installer/catalog/v1/` 下的五个模型检查程序
 - `docs/public/install/codex-models.ps1`
 - `docs/public/install/codex-models.sh`
 - `docs/public/install/myautoapi-imagines-tool/install.ps1`
@@ -26,6 +28,12 @@ node --test tests/*.test.mjs
 - `docs/public/download/myautoapi-quick-connect-windows-x64.json`
 - `docs/public/download/myautoapi-quick-connect-macos-universal2.json`
 - 两份清单的 `path` 指向的 EXE 和 ZIP 文件
+
+### 快速开始的模型检查工具
+
+在 `myautoapi-codex-installer` 目录使用 Go 1.25.0，运行 `go test ./...` 和 `python3 catalog/build.py`。构建脚本将五个可执行文件写入站点的版本目录，并同步安装脚本及其 SHA-256。恢复脚本需另行同步。构建输入包括 `install/models.json` 中的补充模型定义。
+
+版本目录使用永久缓存。更改工具时，先递增 `catalog/build.py` 的 `VERSION`，同步 `docs/public/_headers` 和测试中的版本路径，保留已发布目录。在仓库根目录运行 `node --test tests/install-codex-native.test.mjs` 可用模拟客户端和真实检查程序验证当前 Unix 平台的安装、升级与回滚。发布后核对四个脚本内容和五个下载文件的 SHA-256。回滚时恢复之前的脚本与文档，保留已发布的版本目录供仍持有旧脚本的客户端使用。
 
 ### 本地构建来源和验证范围
 

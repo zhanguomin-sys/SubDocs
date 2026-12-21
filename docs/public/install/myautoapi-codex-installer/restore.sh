@@ -70,6 +70,13 @@ clean_config() {
       }
     }
 
+    function managed_catalog(line) {
+      if (!sub(/^[[:space:]]*model_catalog_json[[:space:]]*=[[:space:]]*/, "", line)) return 0
+      if (!match(line, /^("([^"\\]|\\.)*"|\047[^\047]*\047)/)) return 0
+      if (substr(line, RLENGTH+1) !~ /^[[:space:]]*(#.*)?$/) return 0
+      return substr(line, 2, RLENGTH-2) ~ /^((.*\/)?\.codex\/)?myautoapi-(five|native)-models\.json$/
+    }
+
     function emit(line) {
       if (removed_root && !emitted && line ~ /^[[:space:]]*$/) {
         return
@@ -120,7 +127,7 @@ clean_config() {
         next
       }
 
-      if (in_root && (match_line ~ /^[[:space:]]*(model_provider|model|review_model)[[:space:]]*=/ || (match_line ~ /^[[:space:]]*model_catalog_json[[:space:]]*=/ && match_line ~ /myautoapi-five-models\.json/))) {
+      if (in_root && (match_line ~ /^[[:space:]]*(model_provider|model|review_model)[[:space:]]*=/ || managed_catalog(match_line))) {
         removed_root = 1
         skip_value = multiline != ""
         next

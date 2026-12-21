@@ -10,3 +10,4 @@
 docs/public/install/myautoapi-imagines-tool/releases/*/myautoapi-imagines-tool-* binary
 docs/public/install/codex-models/releases/*/catalog.json text eol=lf
 myautoapi-codex-installer/quick-connect/locale/*.ps1 text eol=lf
+docs/public/install/myautoapi-codex-installer/catalog/*/catalog-* binary

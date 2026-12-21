@@ -33,8 +33,15 @@ for _ in $(seq 1 50); do
   sleep 0.1
 done
 MYAUTOAPI_TEST_SERVER="http://127.0.0.1:$(head -n 1 "$TEST_ROOT/usage.port")"
-MYAUTOAPI_TEST_CATALOG="$ROOT_DIR/install/models.json"
-export MYAUTOAPI_TEST_CATALOG
+MYAUTOAPI_TEST_HELPERS="$ROOT_DIR/../docs/public/install/myautoapi-codex-installer/catalog/v1"
+export MYAUTOAPI_TEST_HELPERS
+# 用真实的原生字段模拟未来版本，保留一个已知模型，确保补齐不会重复。
+python3 - "$ROOT_DIR/install/models.json" > "$TEST_ROOT/bundled.json" <<'PY_NATIVE'
+import json, sys
+known = json.load(open(sys.argv[1], encoding="utf-8"))["models"][0]
+future = dict(known, slug="future-native", priority=42, extra=True)
+print(json.dumps({"models": [future, known], "future": True}))
+PY_NATIVE
 MYAUTOAPI_TEST_REAL_CURL="$(command -v curl)"
 MYAUTOAPI_TEST_CURL_LOG="$TEST_ROOT/curl.log"
 MYAUTOAPI_TEST_PBPASTE_LOG="$TEST_ROOT/pbpaste.log"
@@ -76,6 +83,25 @@ assert_not_contains() {
 make_test_path() {
   local bin_dir="$1"
   mkdir -p "$bin_dir"
+  cat > "$bin_dir/codex" <<'EOF'
+#!/bin/sh
+[ -z "${MYAUTOAPI_KEY:-}" ] && [ "$CODEX_HOME" = "$HOME/.codex" ] || exit 1
+[ "$*" = 'debug models --bundled' ] || exit 1
+cat "${0%/*}/bundled.json"
+EOF
+  chmod +x "$bin_dir/codex"
+  if [ "${MYAUTOAPI_TEST_CATALOG_FAILURE:-}" = malformed ]; then
+    printf '{"models":[]}\n' > "$bin_dir/bundled.json"
+  else
+    cp "${MYAUTOAPI_TEST_NATIVE:-$TEST_ROOT/bundled.json}" "$bin_dir/bundled.json"
+  fi
+  if [ "$(uname -s)" = Darwin ]; then
+    # 模拟用户级应用，优先于 /Applications 里的真实客户端。
+    local app="${bin_dir%/*}/Applications/Codex.app/Contents"
+    mkdir -p "$app/Resources"
+    cp "$bin_dir/codex" "$bin_dir/bundled.json" "$app/Resources/"
+    printf '%s\n' '<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.openai.codex</string></dict></plist>' > "$app/Info.plist"
+  fi
   cat > "$bin_dir/id" <<'EOF'
 #!/usr/bin/env bash
 if [ "${1:-}" = "-u" ]; then
@@ -152,21 +178,27 @@ EOF
 # 记录参数，并把检查密钥的地址换成本地假服务器；没有假服务器时按网络不通处理。
 printf '%s\n' "$*" >> "$MYAUTOAPI_TEST_CURL_LOG"
 case " $* " in
-  *docs.myautoapi.com/install/myautoapi-codex-installer/myautoapi-models-*)
+  *docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v1/catalog-*)
     if [ "${MYAUTOAPI_TEST_CATALOG_FAILURE:-}" = download ]; then exit 7; fi
     while [ "$#" -gt 0 ]; do
-      if [ "$1" = -o ]; then
-        if [ "${MYAUTOAPI_TEST_CATALOG_FAILURE:-}" = corrupt ]; then
-          printf 'invalid catalog' > "$2"
-        else
-          cp "$MYAUTOAPI_TEST_CATALOG" "$2"
-        fi
-        exit $?
-      fi
+      case "$1" in
+        https://docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v1/catalog-*) artifact="${1##*/}" ;;
+        -o) output="$2" ;;
+      esac
       shift
     done
-    exit 1
+    case "$artifact" in
+      catalog-darwin-arm64|catalog-darwin-amd64|catalog-linux-arm64|catalog-linux-amd64) ;;
+      *) exit 1 ;;
+    esac
+    if [ "${MYAUTOAPI_TEST_CATALOG_FAILURE:-}" = corrupt ]; then
+      printf 'invalid helper' > "$output"
+    else
+      cp "$MYAUTOAPI_TEST_HELPERS/$artifact" "$output"
+    fi
+    exit $?
     ;;
+  *docs.myautoapi.com/*) exit 7 ;;
 esac
 if [ -z "${MYAUTOAPI_TEST_SERVER:-}" ]; then
   exit 7
@@ -335,6 +367,8 @@ if run_shell_script "$new_home" 'sk-new-test\n' "$new_home/output.txt"; then
      [ -f "$new_home/.codex/auth.json" ] &&
      [ ! -s "$new_home/kill.log" ] &&
      [[ "$new_output" == *"$new_intro_block"* ]] &&
+     [[ "$new_output" == *"保留 Codex 原生模型并补齐缺失项"* ]] &&
+     [[ "$new_output" == *"未确认当前 Codex 支持 Persistent"* ]] &&
      [[ "$new_output" == *"$new_finish_block"* ]]; then
     pass "没有旧文件时直接创建 config.toml 和 auth.json"
   else
@@ -346,15 +380,29 @@ fi
 
 if [ -f "$new_home/.codex/config.toml" ]; then
   # 比对安装脚本生成的接口、默认模型和推理强度。
-  if python3 -c 'import sys, tomllib; p=sys.argv[1]; text=open(p, encoding="utf-8").read(); config=tomllib.loads(text); assert config["model_catalog_json"] == sys.argv[3]; assert "\n".join(line for line in text.split("\n") if not line.startswith("model_catalog_json = ")) == open(sys.argv[2], encoding="utf-8").read()' "$new_home/.codex/config.toml" "$ROOT_DIR/tests/fixtures/expected-config.toml" "$new_home/.codex/myautoapi-five-models.json" && cmp -s "$new_home/.codex/myautoapi-five-models.json" "$ROOT_DIR/install/models.json"; then
-    pass "没有旧文件时 config.toml 写入中转站接口、gpt-6.2-sol 和 xhigh"
+  if python3 - "$new_home/.codex" "$ROOT_DIR/tests/fixtures/expected-config.toml" "$TEST_ROOT/bundled.json" <<'PY_CHECK'
+import json, sys, tomllib
+from pathlib import Path
+root, expected, bundled = map(Path, sys.argv[1:])
+text = (root / "config.toml").read_text()
+path = root / "myautoapi-native-models.json"
+assert tomllib.loads(text)["model_catalog_json"] == str(path)
+assert "\n".join(line for line in text.split("\n") if not line.startswith("model_catalog_json = ")) == expected.read_text()
+catalog = json.loads(path.read_text())
+assert catalog["future"] and catalog["models"][1:3] == json.loads(bundled.read_text())["models"]
+assert [m["slug"] for m in catalog["models"]] == [
+    "gpt-6.3-astra", "future-native", "gpt-6.1-terra", "gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.2-astra"
+]
+PY_CHECK
+  then
+    pass "保留原生模型，补齐缺失模型并写入中转站接口、gpt-6.2-sol 和 xhigh"
   else
-    fail "没有旧文件时 config.toml 写入中转站接口、gpt-6.2-sol 和 xhigh"
+    fail "保留原生模型，补齐缺失模型并写入中转站接口、gpt-6.2-sol 和 xhigh"
     cat "$new_home/.codex/config.toml"
   fi
 
   if command -v codex >/dev/null 2>&1; then
-    if env HOME="$new_home" codex features list > "$new_home/codex-parse.txt" 2>&1; then
+    if env -i HOME="$new_home" CODEX_HOME="$new_home/.codex" PATH="$PATH" codex features list > "$new_home/codex-parse.txt" 2>&1; then
       pass "当前本机 Codex 可以解析生成的完整配置"
     else
       fail "当前本机 Codex 可以解析生成的完整配置"
@@ -363,7 +411,19 @@ if [ -f "$new_home/.codex/config.toml" ]; then
   fi
 fi
 
-for failure in download corrupt; do
+merged="$new_home/.codex/myautoapi-native-models.json"
+if cp "$merged" "$new_home/first-merged.json" &&
+   MYAUTOAPI_TEST_NATIVE="$ROOT_DIR/install/models.json" run_shell_script "$new_home" 'sk-new-test\n' "$new_home/refresh.txt" &&
+   grep -Fq '原生模型已齐全' "$new_home/refresh.txt" &&
+   ! grep -Fq 'model_catalog_json' "$new_home/.codex/config.toml" &&
+   cmp -s "$merged" "$new_home/first-merged.json" &&
+   [ -z "$(find "$new_home/.codex" -name 'myautoapi-native-models.json.bak.*' -print)" ]; then
+  pass "客户端补全模型后重新安装恢复原生列表，保留旧合并文件"
+else
+  fail "客户端补全模型后重新安装恢复原生列表，保留旧合并文件"
+fi
+
+for failure in download corrupt malformed; do
   failure_home="$TEST_ROOT/catalog-$failure"
   mkdir -p "$failure_home/.codex"
   printf 'original config\n' > "$failure_home/.codex/config.toml"
@@ -371,8 +431,9 @@ for failure in download corrupt; do
   if ! MYAUTOAPI_TEST_CATALOG_FAILURE="$failure" MYAUTOAPI_TEST_PS_OUTPUT='4321 1 1000 S codex\n' run_shell_script "$failure_home" 'sk-new-test\n' "$failure_home/output.txt" &&
      [ "$(cat "$failure_home/.codex/config.toml")" = 'original config' ] &&
      [ ! -s "$failure_home/kill.log" ] &&
-     [ ! -e "$failure_home/.codex/myautoapi-five-models.json" ] &&
-     [ -z "$(find "$failure_home/.codex" -name '.models.json.tmp.*' -print)" ]; then
+     [ "$(cat "$failure_home/.codex/auth.json")" = 'original auth' ] &&
+     [ ! -e "$failure_home/.codex/myautoapi-native-models.json" ] &&
+     [ -z "$(find "$failure_home/.codex" -name '.myautoapi-install.*' -o -name '*.bak.*')" ]; then
     pass "模型列表 $failure 失败时不关闭客户端或更改配置"
   else
     fail "模型列表 $failure 失败时不关闭客户端或更改配置"
@@ -386,17 +447,19 @@ accept_home="$TEST_ROOT/accept-home"
 mkdir -p "$accept_home/.codex"
 printf 'old config\n' > "$accept_home/.codex/config.toml"
 printf 'old auth\n' > "$accept_home/.codex/auth.json"
+printf 'older model list\n' > "$accept_home/.codex/myautoapi-native-models.json"
 if run_shell_script "$accept_home" 'sk-accept-test\n' "$accept_home/output.txt"; then
   accept_output="$(<"$accept_home/output.txt")"
   existing_block=$'本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml、auth.json 和模型列表。\n\n检测到已有配置，会先备份；config.toml 改写中转站接口和模型，去掉以前写入的完全访问设置和其它接口，其余设置保留。\n\n写入配置前会自动关闭 ChatGPT 软件和 Codex，正在运行的任务会中断。'
   config_backups="$(find "$accept_home/.codex" -name 'config.toml.bak.*' | wc -l)"
   auth_backups="$(find "$accept_home/.codex" -name 'auth.json.bak.*' | wc -l)"
   if [ "$config_backups" -eq 1 ] && [ "$auth_backups" -eq 1 ] &&
+     grep -Fxq 'older model list' "$accept_home/.codex/myautoapi-native-models.json.bak.20260722123456" &&
      grep -Fq 'sk-accept-test' "$accept_home/.codex/auth.json" &&
      [[ "$accept_output" == *"$existing_block"* ]]; then
-    pass "已有配置时自动备份两个旧文件再覆盖"
+    pass "配置和合并模型列表发生变化时先备份再覆盖"
   else
-    fail "已有配置时自动备份两个旧文件再覆盖"
+    fail "配置和合并模型列表发生变化时先备份再覆盖"
   fi
 else
   fail "已有配置时 Shell 脚本自动完成"
@@ -405,7 +468,8 @@ fi
 if run_shell_script "$accept_home" 'sk-second-test\n' "$accept_home/second-output.txt"; then
   config_backups="$(find "$accept_home/.codex" -name 'config.toml.bak.*' | wc -l)"
   auth_backups="$(find "$accept_home/.codex" -name 'auth.json.bak.*' | wc -l)"
-  if [ "$config_backups" -eq 2 ] && [ "$auth_backups" -eq 2 ]; then
+  if [ "$config_backups" -eq 2 ] && [ "$auth_backups" -eq 2 ] &&
+     [ "$(find "$accept_home/.codex" -name 'myautoapi-native-models.json.bak.*' | wc -l)" -eq 1 ]; then
     pass "同一时间戳连续运行不会覆盖历史备份"
   else
     fail "同一时间戳连续运行不会覆盖历史备份"
@@ -550,10 +614,13 @@ function Get-Process { }
 function Stop-Process { }
 function Invoke-WebRequest {
   [CmdletBinding()] param([string]$Uri, [hashtable]$Headers, [int]$TimeoutSec, [switch]$UseBasicParsing, [string]$OutFile)
-  if ($OutFile -and $Uri.StartsWith("https://docs.myautoapi.com/install/myautoapi-codex-installer/myautoapi-models-")) {
-    Copy-Item -LiteralPath $env:MYAUTOAPI_TEST_CATALOG -Destination $OutFile
+  if ($OutFile -and $Uri -eq "https://docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v1/catalog-windows-amd64.exe") {
+    Copy-Item -LiteralPath "$env:MYAUTOAPI_TEST_HELPERS/catalog-windows-amd64.exe" -Destination $OutFile
+    # 此处只测 PowerShell 配置与输入流程，Windows 原生探测由专门的测试覆盖。
+    Set-Item Function:script:Invoke-CatalogProbe -Value { "native" }
     return
   }
+  if ($OutFile) { throw "unexpected download" }
   $Uri = $Uri.Replace("https://api.myautoapi.com", $env:MYAUTOAPI_TEST_SERVER)
   if (-not $env:MYAUTOAPI_TEST_SERVER -or $Uri.Contains("api.myautoapi.com")) { throw "network down" }
   if ($env:MYAUTOAPI_TEST_SHORT_TIMEOUT) { $TimeoutSec = 1 }

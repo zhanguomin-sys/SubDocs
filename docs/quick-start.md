@@ -49,7 +49,7 @@ Windows 和 macOS 用户可以用接入助手一次配好对话和生图。Linux
 
 ### 2. 运行对应系统的安装脚本
 
-先保存正在进行的工作。Windows 按 `Win + X` 打开 PowerShell，macOS 和 Linux 打开终端。选择对应系统后复制命令，看到提示时粘贴 GPT 分组密钥并按回车。
+先安装 Codex，并保存正在进行的工作。Windows 按 `Win + X` 打开 PowerShell，macOS 和 Linux 打开终端。选择对应系统后复制命令，看到提示时粘贴 GPT 分组密钥并按回车。
 
 ::: code-group
 
@@ -63,12 +63,19 @@ curl -fsSL https://docs.myautoapi.com/install/myautoapi-codex-installer/install.
 
 :::
 
+**模型列表怎么更新？** 脚本会保留 Codex 自带的模型，只补齐缺少的 GPT 模型。
+
+- 提示「原生模型已齐全」时，列表直接随 Codex 更新。
+- 提示「补齐缺失项」时，使用本次合并的列表。升级 Codex 后，重新运行上方同一条命令即可刷新。新版本已包含全部目标模型时，脚本会恢复使用原生列表。
+
 <details>
 <summary>脚本会修改什么？</summary>
 
-脚本会校验模型列表，备份原有配置，写入 MyAutoAPI 接口、模型和登录设置，并尝试关闭正在使用的客户端。Windows 还会保存当前用户的 `MYAUTOAPI_CODEX_KEY`，供助手读取。
+脚本会下载并校验临时检查工具，在隔离目录读取本机 Codex 的内置模型。读取失败时会停止，保留原配置。检查通过后，脚本会尝试关闭客户端，备份原配置，再写入 MyAutoAPI 接口、模型和登录设置。Windows 还会保存当前用户的 `MYAUTOAPI_CODEX_KEY`，供助手读取。
 
-默认模型为 `gpt-6.2-sol`，推理强度为 `xhigh`。模型列表包含 `gpt-6.1-terra`、`gpt-6.1-sol`、`gpt-6.2-sol`、`gpt-6.2-astra` 和 `gpt-6.3-astra`。
+默认模型为 `gpt-6.2-sol`，推理强度为 `xhigh`。脚本只检查并补齐 `gpt-6.1-terra`、`gpt-6.1-sol`、`gpt-6.2-sol`、`gpt-6.2-astra` 和 `gpt-6.3-astra`。补入的 GPT-6.3-Astra 排在列表首位，客户端支持时会包含 Persistent 选项。已内置的模型保留原有顺序和设置。
+
+重新接入会解除旧版固定列表和自定义列表的引用，原列表文件保留。之前导入过国产模型的用户如需继续使用，可在接入后[重新导入国产模型](/codex-models)。
 
 </details>
 

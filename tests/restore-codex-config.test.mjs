@@ -33,6 +33,26 @@ const powershellCommand = findPowerShell()
 
 const fixtures = [
   {
+    name: 'detaches a supplemental catalog and preserves per-profile settings',
+    config: 'model_catalog_json = "myautoapi-native-models.json" # managed\n[profiles.demo]\nmodel_catalog_json = "local.json"\n',
+    expected: '[profiles.demo]\nmodel_catalog_json = "local.json"\n',
+  },
+  {
+    name: 'detaches the managed file under a home with an apostrophe',
+    config: 'model_catalog_json = "/Users/O\'Neil/.codex/myautoapi-native-models.json"\n[features]\n',
+    expected: '[features]\n',
+  },
+  {
+    name: 'leaves external catalogs with the same filename intact',
+    config: "model_catalog_json = '/data/myautoapi-native-models.json'\n",
+    expected: "model_catalog_json = '/data/myautoapi-native-models.json'\n",
+  },
+  {
+    name: 'preserves unrelated catalogs and comments mentioning the helper',
+    config: 'model_catalog_json = "custom.json" # myautoapi-native-models.json\n',
+    expected: 'model_catalog_json = "custom.json" # myautoapi-native-models.json\n',
+  },
+  {
     name: 'clears the current installer config without changing features',
     config: `model_catalog_json = "/home/user/.codex/myautoapi-five-models.json"
 model_provider = "OpenAI"
