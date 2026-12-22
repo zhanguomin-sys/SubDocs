@@ -35,11 +35,29 @@ node --test tests/*.test.mjs
 
 版本目录使用永久缓存。更改工具时，先递增 `catalog/build.py` 的 `VERSION`，同步 `docs/public/_headers` 和测试中的版本路径，保留已发布目录。在仓库根目录运行 `node --test tests/install-codex-native.test.mjs` 可用模拟客户端和真实检查程序验证当前 Unix 平台的安装、升级与回滚。发布后核对四个脚本内容和五个下载文件的 SHA-256。回滚时恢复之前的脚本与文档，保留已发布的版本目录供仍持有旧脚本的客户端使用。
 
+### 最近一次快速开始更新交接
+
+截至 2026-12-21，快速开始与 Codex 命令安装脚本的生产部署提交为 [78a465e](https://github.com/zhanguomin-sys/SubDocs/commit/78a465e4cdccc162229fb78927440ed199ec9398)，原生模型合并功能见其父提交 [3243bba](https://github.com/zhanguomin-sys/SubDocs/commit/3243bba550891f1c10ea4ed7f75f30c9e2ef4284)。
+
+模型检查工具固定在 `catalog/v1/`。安装脚本校验下表中的 SHA-256。该目录使用永久缓存，发布后保留。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `catalog-darwin-amd64` | `e5c9e635de2453e8ba3c1a4bbb5413394193f1a58f28630173d479eff51adb20` |
+| `catalog-darwin-arm64` | `4b77109e8ea31f4431de81af336fc9bec3ef30da1e6a64b8908b331d0dffe0fd` |
+| `catalog-linux-amd64` | `8e103dba5bbab446fdfcd95fa928bde125ed112872e8c353b5d948379f978799` |
+| `catalog-linux-arm64` | `dda066b3eed3356e2b47690d3b5a59f77e65b921c5d26633831e19d1a7e2d27d` |
+| `catalog-windows-amd64.exe` | `c9045a33db1ec07a6539516094acc66770b4edc8ef9196e94511f7395889c49a` |
+
+本次验证覆盖了 `npm run docs:build`、根目录 Node 测试（122 项通过、4 项按平台条件跳过）、WSL 安装器集成测试（113 项通过、0 项失败，1 项因缺少 PowerShell 跳过），以及 Windows PowerShell 的 4 项定向测试。Windows 实机上的 Codex 原生模型检查返回 15 条。Intel Mac 的 macOS 15 和 Apple 芯片的 macOS 26 都使用实际发布的 Unix 安装脚本和模型检查程序，在隔离的模拟客户端中完成安装逻辑与 Go 测试。验证记录见 [macOS 15](https://github.com/zhanguomin-sys/SubDocs/actions/runs/50799958972)、[macOS 26](https://github.com/zhanguomin-sys/SubDocs/actions/runs/50800879231) 和 [官网文件比对](https://github.com/zhanguomin-sys/SubDocs/actions/runs/50802385344)。
+
+官网快速开始页、四个安装与恢复脚本及五个检查程序都已核对。慢速下载情况下脚本允许最长 10 分钟，并在检查工具下载或校验失败时保持 Codex 配置不变。macOS 自动化测试使用模拟客户端，涵盖脚本和模型合并行为，不能替代用户 Mac 上用真实 API Key 完成首次安装和请求的验收。
+
 ### 本地构建来源和验证范围
 
 Windows 助手 v1.3.12 使用已验证的 x64 EXE，内置生图工具 v0.12.1。
 
-macOS 助手 v1.3.18 对应本地提交 `80f3094`，内置生图工具 v0.13.1，已通过 [Intel 与 Apple 芯片启动验证](https://github.com/zhanguomin-sys/myautoapi-quick-connect-macos/actions/runs/50722920653)。站点提供含首次打开说明的通用 ZIP。DMG 超出 [Cloudflare Pages 的 25 MiB 单文件上限](https://developers.cloudflare.com/pages/platform/limits/)，不放入站点。内测版使用临时签名，尚未通过 Apple 公证。Mac 的独立终端入口仍需在目标系统上实测，不能把助手测试当作终端安装测试。
+macOS 助手 v1.3.18 对应本地提交 `80f3094`，内置生图工具 v0.13.1，已通过 [Intel 与 Apple 芯片启动验证](https://github.com/zhanguomin-sys/myautoapi-quick-connect-macos/actions/runs/50722920653)。站点提供含首次打开说明的通用 ZIP。DMG 超出 [Cloudflare Pages 的 25 MiB 单文件上限](https://developers.cloudflare.com/pages/platform/limits/)，不放入站点。内测版使用临时签名，尚未通过 Apple 公证。本条说的是独立生图工具命令行的 Mac 实测范围。不要把接入助手的启动验证当作生图工具终端入口的验收。
 
 终端 v0.13.0 使用与 Mac 助手 v1.3.13 相同的独立 Go 源码。构建入口为 `myautoapi-imagines-tool/release/build_async.py`。两个位置参数分别是已验证的 Mac 助手源码目录，以及带同名 JSON 的应用 ZIP。源码对应本地提交 `c4e6d66`，源码归档 `MyAutoAPI-macOS-v1.3.13-source.zip` 的 SHA-256 为 `b0de0ed9eb837aedd327ce3cad8a15a5012fd429a53c9a018002fc58a3df6a5b`。源码归档单独保留，不放入站点下载目录。
 
