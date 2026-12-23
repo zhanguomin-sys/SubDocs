@@ -102,9 +102,10 @@ test('keeps the GPT Image 2 defaults and quality difference', () => {
   assert.doesNotMatch(gptImage2, /\/v1\/images|`size`|`n`|`aspect_ratio`|`resolution`/)
 })
 
-test('keeps the default model routing rule in the DIY prompt', () => {
-  const routingRule = '模型选择顺序固定为：用户明确指定模型时使用该模型；未指定模型且明确要求高清、高质量、精细细节、精修、严格保留原图或重要成品时使用 gpt-image-2.6-sunburst；其余未指定模型的任务默认使用 gpt-image-2.6-flare。'
-  assert.ok(imageToolDocSource.includes(routingRule))
-  assert.match(imageToolDocSource, /`gpt-image-2\.6-flare` \| 默认模型/)
-  assert.match(imageToolDocSource, /`gpt-image-2\.6-sunburst` \| 说“高清”“精修”“重要成品”时自动使用/)
+test('documents Sunburst 2K for static images and preserves the ordinary GIF default', () => {
+  assert.ok(imageToolDocSource.includes('普通静态图默认使用 gpt-image-2.6-sunburst 和 2K 尺寸'))
+  assert.ok(imageToolDocSource.includes('普通 GIF 默认使用 gpt-image-2.6-flare'))
+  assert.match(imageToolDocSource, /`gpt-image-2\.6-sunburst` \| 终端版默认静态图模型/)
+  assert.match(imageToolDocSource, /终端版 \*\*v0\.13\.1\*\*.*gpt-image-2\.6-sunburst.*2K.*异步/)
+  assert.doesNotMatch(imageToolDocSource, /未指定模型的任务默认使用 gpt-image-2\.6-flare/)
 })

@@ -10,7 +10,7 @@ import test from 'node:test'
 
 const entryRoot = new URL('../docs/public/install/myautoapi-imagines-tool/', import.meta.url)
 const portRelease = 'releases/v0.9.7-upstream-af1c363/'
-const publishedVersion = '0.13.0'
+const publishedVersion = '0.13.1'
 const publishedPrefix = `releases/v${publishedVersion}/myautoapi-imagines-tool-v${publishedVersion}-`
 const portPrefix = portRelease + 'myautoapi-imagines-tool-v0.9.7-'
 const platforms = {
@@ -57,6 +57,10 @@ test('native updater metadata names only verified MyAutoAPI artifacts', async ()
       'https://docs.myautoapi.com/install/myautoapi-imagines-tool/latest.json',
       'https://api.myautoapi.com/v1/models',
       'https://api.myautoapi.com/v1/images/generations',
+      '/v1/images/generations/async',
+      '/v1/images/edits/async',
+      '普通静态图默认使用 `gpt-image-2.6-sunburst` 和 2K 尺寸',
+      '普通静态图未指定模型时默认使用 `gpt-image-2.6-sunburst`',
       'https://api.myautoapi.com/v1beta/models/',
       '/v1/images/tasks/',
       'myautoapi-image-video',

@@ -8,8 +8,8 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = '0.13.0'
-MAC_ZIP_SHA = '3ca1da94d9738699a1e395c3bc94f9345d126cc3077c7d4914b73128537b259f'
+VERSION = '0.13.1'
+MAC_ZIP_SHA = '5c59df37c7d1866e03171da7d35bafd53ece26429ed1149686d32c1cbdd2202e'
 PUBLIC = Path(__file__).resolve().parents[2] / 'docs/public/install/myautoapi-imagines-tool'
 PLATFORMS = ('windows/amd64', 'darwin/arm64', 'darwin/amd64', 'linux/amd64')
 
@@ -53,6 +53,10 @@ def stage(binaries, destination):
         if (b'api.myautoapi.com/v1/images/generations' not in data or
                 b'/v1/images/tasks/' not in data or b'usegoodai' in data.lower()):
             raise ValueError('Unexpected endpoints for ' + platform)
+        for rule in ('普通静态图默认使用 `gpt-image-2.6-sunburst` 和 2K 尺寸',
+                     '普通静态图未指定模型时默认使用 `gpt-image-2.6-sunburst`'):
+            if rule.encode() not in data:
+                raise ValueError('Missing Sunburst default for ' + platform)
         suffix = platform.replace('/', '-') + ('.exe' if platform.startswith('windows') else '')
         sha = digest(data)
         release = versioned / f'myautoapi-imagines-tool-v{VERSION}-{suffix}'

@@ -2,8 +2,8 @@
 
 set -euo pipefail
 
-release_revision="V0.13.0"
-release_base="https://docs.myautoapi.com/install/myautoapi-imagines-tool/releases/v0.13.0"
+release_revision="V0.13.1"
+release_base="https://docs.myautoapi.com/install/myautoapi-imagines-tool/releases/v0.13.1"
 
 if ! command -v curl >/dev/null 2>&1; then
   echo "安装失败：未找到 curl，无法下载安装程序。" >&2
@@ -19,22 +19,22 @@ fi
 
 case "$system_name/$machine_name/$translated" in
   Darwin/arm64/*|Darwin/x86_64/1)
-    artifact="myautoapi-imagines-tool-v0.13.0-darwin-arm64"
-    expected_sha256="f3dc7e22a9c89e5e4be4adc679a8b05a3f47a39a8ffcc75cd7d4b9b455319ef2"
+    artifact="myautoapi-imagines-tool-v0.13.1-darwin-arm64"
+    expected_sha256="1393b567939494aeaa054bb927655a6ca441efa0fcbb3e24256212d8880d8d66"
     expected_binary_format="macho-arm64"
     ;;
   Darwin/x86_64/*)
-    artifact="myautoapi-imagines-tool-v0.13.0-darwin-amd64"
-    expected_sha256="d8d86ed1c9630fbddc1719d5292311478c95f4e5364bad91827b5919333531f8"
+    artifact="myautoapi-imagines-tool-v0.13.1-darwin-amd64"
+    expected_sha256="d4c7c1d9b5681465f4d99f8950956c2555746127fffcb0d9052dac2ef782c541"
     expected_binary_format="macho-x86_64"
     ;;
   Linux/x86_64/*|Linux/amd64/*)
-    artifact="myautoapi-imagines-tool-v0.13.0-linux-amd64"
-    expected_sha256="c665d22e8a75dcb50433f5ad83fb548852d470a58866451cdd4b1cf77fb31fc6"
+    artifact="myautoapi-imagines-tool-v0.13.1-linux-amd64"
+    expected_sha256="ccd11365e7e8e8ae03281c115863f022e976e20045c22a4c81eae094e980fa95"
     expected_binary_format="elf-x86_64"
     ;;
   *)
-    echo "安装失败：V0.13.0 仅支持 64 位 x64 Linux、Apple Silicon Mac 或 Intel 64 位 Mac，当前为 $system_name/$machine_name。" >&2
+    echo "安装失败：V0.13.1 仅支持 64 位 x64 Linux、Apple Silicon Mac 或 Intel 64 位 Mac，当前为 $system_name/$machine_name。" >&2
     exit 1
     ;;
 esac
@@ -92,7 +92,7 @@ else
   trap 'exit 130' INT
   trap 'exit 143' TERM
 
-  echo "正在下载中转站生图工具 V0.13.0……"
+  echo "正在下载中转站生图工具 V0.13.1……"
   curl --fail --location --progress-bar --show-error --proto '=https' --proto-redir '=https' --tlsv1.2 \
     "$release_base/$artifact" --output "$binary_path"
 

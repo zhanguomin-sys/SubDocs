@@ -1,4 +1,6 @@
 """Verify the staged CLI's two async protocols using loopback and a static PNG."""
+from email import policy
+from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -45,7 +47,14 @@ class AsyncTest(unittest.TestCase):
                 def do_POST(self):
                     path = self.path.removeprefix(prefix)
                     events.append(('POST', path))
-                    submissions.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
+                    body = self.rfile.read(int(self.headers['Content-Length']))
+                    if path == '/v1/images/edits/async':
+                        header = f"Content-Type: {self.headers['Content-Type']}\r\n\r\n".encode()
+                        form = BytesParser(policy=policy.default).parsebytes(header + body)
+                        submissions.append({part.get_param('name', header='content-disposition'): part.get_content()
+                                            for part in form.iter_parts()})
+                    else:
+                        submissions.append(json.loads(body))
                     task = 'imgtask_%032x' % len(submissions)
                     polls[task] = 0
                     self.reply(202, dict(status='processing', task_id=task))
@@ -90,15 +99,24 @@ class AsyncTest(unittest.TestCase):
 
             self.assertEqual(run('install', '--key-stdin', stdin='synthetic-local-test-only\n').returncode, 0)
             cases = [
-                ('gpt-image-2.6-sunburst', '/v1/images/generations/async'),
+                (None, '/v1/images/generations/async'),
                 ('nano-banana-3', '/v1beta/models/nano-banana-3:generateContent/async'),
+                ('gpt-image-2.6-flare', '/v1/images/generations/async'),
+                (None, '/v1/images/edits/async'),
             ]
             for index, (model, route) in enumerate(cases, start=1):
                 events.clear()
                 task = 'imgtask_%032x' % index
                 tag = 'local_test_number_%d' % index
                 poll = ('GET', '/v1/images/tasks/' + task)
-                first = run('generate', '--model', model, '--task-tag', tag, '--prompt', 'offline fixture',
+                args = ['--model', model] if model else []
+                if route == '/v1/images/edits/async':
+                    image = root / 'reference.png'
+                    image.write_bytes(fixture)
+                    command = ['edit', '--image', str(image)]
+                else:
+                    command = ['generate']
+                first = run(*command, *args, '--task-tag', tag, '--prompt', 'offline fixture',
                             '--output-name', tag, '--output-dir', str(root/'results'))
                 self.assertEqual(events, [('POST', route), poll])
                 self.assertNotEqual(first.returncode, 0)
@@ -109,8 +127,13 @@ class AsyncTest(unittest.TestCase):
                 self.assertEqual(Path(json.loads(result.stdout)['output_file']).read_bytes(), fixture)
                 self.assertEqual(run('resume', *resume).returncode, 0)
                 self.assertEqual(events, [('POST', route), poll, poll, ('GET', '/result.png')])
-            self.assertEqual(submissions[0]['model'], cases[0][0])
+            for request in (submissions[0], submissions[3]):
+                self.assertEqual(request['model'], 'gpt-image-2.6-sunburst')
+                self.assertEqual(request['size'], '2048x2048')
+                self.assertEqual(request['quality'], 'high')
+            self.assertEqual(submissions[3]['image'], fixture)
             self.assertIn('contents', submissions[1])
+            self.assertEqual(submissions[2]['model'], 'gpt-image-2.6-flare')
 
 
 if __name__ == '__main__':

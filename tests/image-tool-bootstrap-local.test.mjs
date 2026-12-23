@@ -120,11 +120,15 @@ function verify(env) {
   assert.ok(instructions.includes(marker))
   assert.equal(instructions.split('<!-- myautoapi-image-generation:start -->').length, 2)
   assert.ok(instructions.includes('$myautoapi-image-video'))
+  assert.ok(instructions.includes('普通静态图默认使用 `gpt-image-2.6-sunburst` 和 2K 尺寸'))
   assert.ok(read(join(home, 'rules', name + '.rules')).includes(name + suffix))
   const skill = join(home, 'skills/myautoapi-image-video')
   assert.ok(existsSync(join(skill, 'SKILL.md')))
   const images = read(join(skill, 'references/images.md'))
   assert.ok(images.includes('/images/generations/async') && images.includes('resume'))
+  assert.ok(images.includes('/images/edits/async'))
+  assert.ok(images.includes('普通静态图未指定模型时默认使用 `gpt-image-2.6-sunburst`'))
+  assert.ok(!images.includes('未指定模型的任务默认使用 `gpt-image-2.6-flare`'))
 }
 
 test('offline bootstrap installs from scratch, retries blank input and reuses the verified binary', { skip: !supported }, async t => {
@@ -157,6 +161,23 @@ test('offline bootstrap rejects a corrupt download and then migrates 0.9.11 with
   const upgrade = await bootstrap(env, '\n')
   assert.ok(upgrade('升级完成') && upgrade('沿用已保存'))
   assert.ok(!existsSync(oldSkill), 'old managed skill would still be selected')
+  verify(env)
+})
+
+test('upgrade from 0.13.0 replaces managed Flare instructions while keeping local preferences', { skip: !supported }, async t => {
+  const env = sandbox(t)
+  const previous = name + '-v0.13.0-' + platform + '-amd64' + suffix
+  const legacy = join(env.HOME, previous)
+  copyFileSync(join(root, 'releases/v0.13.0', previous), legacy)
+  assert.ok(read(join(root, 'releases/v0.13.0/SHA256SUMS')).split(/\r?\n/).includes(digest(legacy) + '  ' + previous))
+  const seed = spawnSync(legacy, ['install', '--key-stdin'], {
+    cwd: env.HOME, env, input: fixture + '\n', timeout: 10000, windowsHide: true,
+  })
+  assert.equal(seed.status, 0, '0.13.0 fixture failed')
+  const page = join(env.CODEX_HOME, 'skills/myautoapi-image-video/references/images.md')
+  assert.ok(read(page).includes('未指定模型的任务默认使用 `gpt-image-2.6-flare`'))
+  const upgrade = await bootstrap(env, '\n')
+  assert.ok(upgrade('升级完成') && upgrade('沿用已保存'))
   verify(env)
 })
 

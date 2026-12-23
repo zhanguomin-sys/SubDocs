@@ -12,11 +12,13 @@ description: 通过接入助手或终端在 Codex 中安装 MyAutoAPI 生图工�
 - **首次接入 Codex**　[下载接入助手](/quick-connect)，选择 **Codex → 全自动导入**。助手会同时配置对话和生图，按浏览器提示登录后，回到助手查看两项结果。
 - **只安装生图工具**　打开 **Codex → 生图工具**，粘贴[画图分组密钥](#key)。Windows 点击「一键导入生图工具」，macOS 点击「安装生图工具」。这样可以保留当前的对话配置。
 
-Windows 助手 v1.3.12 内置生图工具 v0.12.1，macOS 助手 v1.3.18 内置生图工具 v0.13.1。两者都支持服务器异步生图。需要在 Windows 上使用 v0.13.0 时，可通过下面的终端入口升级。
+Windows 助手 v1.3.12 内置生图工具 v0.12.1，macOS 助手 v1.3.18 内置生图工具 v0.13.1。两者都支持服务器异步生图。Windows 用户可通过[终端入口](#terminal)升级到 v0.13.1。
 
 ## 用终端安装或升级 {#terminal}
 
-终端版 **v0.13.0** 支持 Windows x64、macOS（Intel 和 Apple 芯片）以及 Linux x64。只需选择一种安装方式。若 Codex 还不能正常对话，请先看[快速开始](/quick-start)。
+终端版 **v0.13.1** 支持 Windows x64、macOS（Intel 和 Apple 芯片）以及 Linux x64。普通静态图生成和编辑默认使用 **`gpt-image-2.6-sunburst`**，默认尺寸为 **2K**，由服务器异步处理。你指定的模型和参数优先，其次沿用已有的生图偏好。
+
+只需选择一种安装方式。若 Codex 还不能正常对话，请先看[快速开始](/quick-start)。
 
 <span id="_1-创建专门画图分组的-api-key"></span>
 
@@ -51,7 +53,7 @@ curl -fsSL https://docs.myautoapi.com/install/myautoapi-imagines-tool/install.sh
 
 :::
 
-首次安装时，看到「请输入专门画图分组 Key」后粘贴画图密钥并按回车。输入时不会显示密钥。**从 v0.9.11 升级也用同一个入口**。看到「直接回车保留原 Key」时可直接回车，只有需要更换时才粘贴新密钥。
+首次安装时，看到「请输入专门画图分组 Key」后粘贴画图密钥并按回车。输入时不会显示密钥。**从 v0.13.0 或 v0.9.11 升级也用同一个入口**。看到「直接回车保留原 Key」时可直接回车，只有需要更换时才粘贴新密钥。
 
 <span id="_3-打开-codex-开始生图"></span>
 
@@ -89,15 +91,15 @@ curl -fsSL https://docs.myautoapi.com/install/myautoapi-imagines-tool/install.sh
 
 | 模型 | 什么时候用 |
 | --- | --- |
-| `gpt-image-2.6-flare` | 默认模型（独立安装且没有自定义偏好），普通生图、修图和批量，默认请求 2K |
-| `gpt-image-2.6-sunburst` | 说“高清”“精修”“重要成品”时自动使用，默认请求 2K |
+| `gpt-image-2.6-sunburst` | 终端版默认静态图模型，适用于普通生图、参考图、修图和批量生成，默认 2K |
+| `gpt-image-2.6-flare` | 静态图可指定此模型，默认 2K。普通 GIF 默认使用此模型和自动尺寸 |
 | `gpt-image-2.5-flare`、`gpt-image-2.5-sunburst` | 上一代静态图模型，明确指定时使用 |
 | `grok-imagine-image-2.0` | 按模型指定分辨率与比例。实际尺寸以返回图片为准 |
 | `nano-banana-2`、`nano-banana-2.1` | 可传特殊比例，例如 4:1、1:8 |
 | `nano-banana-3` | 使用 Gemini 原生异步接口，支持按提示生成图片和编辑参考图 |
 | `nano-banana-pro` | 明确指定时使用；上游工具实测为 1024x1024 |
 
-表中列出常用示例，实际可用模型取决于画图分组。通过助手首次安装时，未指定模型的普通静态图默认使用 **Sunburst 2K**。有自己的偏好时会保留原设置。要指定模型，请在对话中写明模型名。尺寸和参数看 [生图参数汇总](/images/params)，价格看 [模型价格](/models)。
+表中列出常用示例，实际可用模型取决于画图分组。要指定模型，请在对话中写明模型名。尺寸和参数看 [生图参数汇总](/images/params)，价格看 [模型价格](/models)。
 
 </details>
 
@@ -154,7 +156,7 @@ https://docs.myautoapi.com/images/params.html （各模型接口和参数）
 3. 除“生成图片.py”和 AGENTS.md 外，不创建其它文件，不自动安装依赖。
 4. 为 MyAutoAPI API Key 保留一个明显的配置项，创建完成后只让我填写这个值。
 5. 脚本由 Codex 调用，每次接收完整图片描述、模型、数量、规格和可选原图文件，不把图片描述写死。
-6. 模型选择顺序固定为：用户明确指定模型时使用该模型；未指定模型且明确要求高清、高质量、精细细节、精修、严格保留原图或重要成品时使用 gpt-image-2.6-sunburst；其余未指定模型的任务默认使用 gpt-image-2.6-flare。
+6. 优先使用用户明确指定的模型和参数，其次沿用已有生图偏好。普通静态图默认使用 gpt-image-2.6-sunburst 和 2K 尺寸。普通 GIF 默认使用 gpt-image-2.6-flare。
 7. 多图按张拆成独立的单张请求，每张只发送一次，禁止自动重试或静默更换模型。
    GIF 仅使用两个 2.6 模型，按生图参数汇总的 GIF 请求体发送；使用 output_format=gif、size=auto、quality=low、n=1，不接参考图、不批量生成。帧数与时长不能保证精确生效，以解码后的文件为准。
 8. 成功后最终回复用绝对路径 Markdown 图片语法嵌入每张图片，例如 `![生成结果](/absolute/path/image.png)`，不得只回复文件路径或普通链接。失败时显示脱敏错误，不创建空图片。
