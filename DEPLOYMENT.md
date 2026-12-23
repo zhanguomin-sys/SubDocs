@@ -39,7 +39,7 @@ node --test tests/*.test.mjs
 
 2026-12-21 的历史版本见 [78a465e](https://github.com/zhanguomin-sys/SubDocs/commit/78a465e4cdccc162229fb78927440ed199ec9398)，原生模型合并功能见其父提交 [3243bba](https://github.com/zhanguomin-sys/SubDocs/commit/3243bba550891f1c10ea4ed7f75f30c9e2ef4284)。
 
-Windows v1.3.14、macOS v1.3.19 和快速开始的两个命令共用 v2 检查程序。检查任务由接入操作创建，每 15 分钟检查一次本地客户端，恢复官方登录时移除。自动刷新不会修改用户选择的模型、推理强度或自定义目录。Linux 仍按次运行。
+Windows v1.3.14 和快速开始的两个命令共用 v2 检查程序。macOS 助手 v1.3.20 保留 Codex 原生模型管理，不创建操作系统定时任务。自动刷新不会修改用户选择的模型、推理强度或自定义目录。Linux 仍按次运行。
 
 模型检查工具固定在 `catalog/v2/`。Windows 和 macOS 助手内置相同的检查程序，终端安装和还原脚本也会校验对应的 SHA-256。该目录使用永久缓存，发布后保留。
 
@@ -61,7 +61,9 @@ v2 验证使用模拟升级和本地服务。Windows 两台隔离主机验证了
 
 Windows 助手 v1.3.14 使用已验证的 x64 EXE，内置生图工具 v0.12.2。
 
-macOS 助手 v1.3.19 对应本地提交 `68e9df2`，内置生图工具 v0.13.1，已通过 [Intel 与 Apple 芯片启动验证](https://github.com/zhanguomin-sys/myautoapi-quick-connect-macos/actions/runs/51317209730)。站点提供含首次打开说明的通用 ZIP。DMG 超出 [Cloudflare Pages 的 25 MiB 单文件上限](https://developers.cloudflare.com/pages/platform/limits/)，不放入站点。内测版使用临时签名，尚未通过 Apple 公证。本条说的是独立生图工具命令行的 Mac 实测范围。不要把接入助手的启动验证当作生图工具终端入口的验收。
+macOS 助手 v1.3.20 对应本地提交 `551c1c2`，内置生图工具 v0.13.1，通用 ZIP 已完成 Apple 芯片和 Intel 架构的静态校验。站点提供含首次打开说明的通用 ZIP。DMG 超出 [Cloudflare Pages 的 25 MiB 单文件上限](https://developers.cloudflare.com/pages/platform/limits/)，不放入站点。内测版使用临时签名，尚未通过 Apple 公证。本条说的是接入助手的 Mac 构建范围。不要把接入助手的启动验证当作生图工具终端入口的验收。
+
+macOS 接入助手必须使用仓库工作流指定的 Go 1.25.0 构建。`.github/workflows/mac-quick-connect.yml` 和通用版工作流均通过 `actions/setup-go@v6` 固定 `go-version: '1.25.0'`。本地复现时也要使用 Go 1.25.0，并设置 `GOTOOLCHAIN=local`、`GOENV=off` 和 `GOWORK=off`。不要用其他 Go 版本生成 Universal 2 包，否则可能产生不同的 Mach-O 系统版本标记、签名输入或校验摘要。
 
 终端 v0.13.1 使用与 Mac 助手 v1.3.18 相同的独立 Go 源码。构建入口为 `myautoapi-imagines-tool/release/build_async.py`。两个位置参数分别是已验证的 Mac 助手源码目录，以及带同名 JSON 的应用 ZIP。源码对应本地提交 `80f3094`，源码归档 `MyAutoAPI-macOS-v1.3.18-source.zip` 的 SHA-256 为 `96f6cd717b262ae28b5d488de14861c194366bac1ef5af3b9b53d1e198b42d16`。源码归档单独保留，不放入站点下载目录。
 
