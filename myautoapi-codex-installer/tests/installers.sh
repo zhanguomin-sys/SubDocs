@@ -33,7 +33,7 @@ for _ in $(seq 1 50); do
   sleep 0.1
 done
 MYAUTOAPI_TEST_SERVER="http://127.0.0.1:$(head -n 1 "$TEST_ROOT/usage.port")"
-MYAUTOAPI_TEST_HELPERS="$ROOT_DIR/../docs/public/install/myautoapi-codex-installer/catalog/v1"
+MYAUTOAPI_TEST_HELPERS="$ROOT_DIR/../docs/public/install/myautoapi-codex-installer/catalog/v2"
 export MYAUTOAPI_TEST_HELPERS
 # 用真实的原生字段模拟未来版本，保留一个已知模型，确保补齐不会重复。
 python3 - "$ROOT_DIR/install/models.json" > "$TEST_ROOT/bundled.json" <<'PY_NATIVE'
@@ -178,11 +178,11 @@ EOF
 # 记录参数，并把检查密钥的地址换成本地假服务器；没有假服务器时按网络不通处理。
 printf '%s\n' "$*" >> "$MYAUTOAPI_TEST_CURL_LOG"
 case " $* " in
-  *docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v1/catalog-*)
+  *docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v2/catalog-*)
     if [ "${MYAUTOAPI_TEST_CATALOG_FAILURE:-}" = download ]; then exit 7; fi
     while [ "$#" -gt 0 ]; do
       case "$1" in
-        https://docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v1/catalog-*) artifact="${1##*/}" ;;
+        https://docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v2/catalog-*) artifact="${1##*/}" ;;
         -o) output="$2" ;;
       esac
       shift
@@ -304,8 +304,8 @@ assert_contains "$SHELL_SCRIPT" 'sleep 0.5' "Shell 每条非空提示间隔 0.5 
 assert_contains "$POWERSHELL_SCRIPT" 'Start-Sleep -Milliseconds 500' "PowerShell 每条非空提示间隔 0.5 秒"
 assert_contains "$SHELL_SCRIPT" '欢迎使用 MyAutoAPI 中转站 Codex 一键配置脚本。' "Shell 使用指定欢迎语"
 assert_contains "$POWERSHELL_SCRIPT" '欢迎使用 MyAutoAPI 中转站 Codex 一键配置脚本。' "PowerShell 使用指定欢迎语"
-assert_contains "$SHELL_SCRIPT" '本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml、auth.json 和模型列表。' "Shell 使用指定脚本说明"
-assert_contains "$POWERSHELL_SCRIPT" '本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml、auth.json 和模型列表。' "PowerShell 使用指定脚本说明"
+assert_contains "$SHELL_SCRIPT" '脚本会配置 .codex 下的 config.toml、auth.json 和模型列表。Windows 和 macOS 会为当前用户安装模型检查工具，每 15 分钟运行一次。' "Shell 使用指定脚本说明"
+assert_contains "$POWERSHELL_SCRIPT" '脚本会配置 .codex 下的 config.toml、auth.json 和模型列表。Windows 和 macOS 会为当前用户安装模型检查工具，每 15 分钟运行一次。' "PowerShell 使用指定脚本说明"
 assert_contains "$SHELL_SCRIPT" '请粘贴从 MyAutoAPI 中转站复制过来的 API Key，然后回车确认' "Shell 使用指定 API Key 提示"
 assert_contains "$POWERSHELL_SCRIPT" '请粘贴从 MyAutoAPI 中转站复制过来的 API Key，然后回车确认' "PowerShell 使用指定 API Key 提示"
 assert_contains "$SHELL_SCRIPT" '配置已经完成，可以关闭终端了。' "Shell 使用指定完成提示"
@@ -361,7 +361,7 @@ new_home="$TEST_ROOT/new-home"
 mkdir -p "$new_home"
 if run_shell_script "$new_home" 'sk-new-test\n' "$new_home/output.txt"; then
   new_output="$(<"$new_home/output.txt")"
-  new_intro_block=$'欢迎使用 MyAutoAPI 中转站 Codex 一键配置脚本。\n\n本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml、auth.json 和模型列表。\n\n写入配置前会自动关闭 ChatGPT 软件和 Codex，正在运行的任务会中断。'
+  new_intro_block=$'欢迎使用 MyAutoAPI 中转站 Codex 一键配置脚本。\n\n脚本会配置 .codex 下的 config.toml、auth.json 和模型列表。Windows 和 macOS 会为当前用户安装模型检查工具，每 15 分钟运行一次。\n\n写入配置前会自动关闭 ChatGPT 软件和 Codex，正在运行的任务会中断。'
   new_finish_block=$'配置已经完成，可以关闭终端了。\n\n当前未检测到 ChatGPT/Codex CLI 运行，请启动软件后进行测试。\n\n感谢您对 MyAutoAPI 中转站的支持，使用过程中如有问题请联系网站客服。'
   if [ -f "$new_home/.codex/config.toml" ] &&
      [ -f "$new_home/.codex/auth.json" ] &&
@@ -450,7 +450,7 @@ printf 'old auth\n' > "$accept_home/.codex/auth.json"
 printf 'older model list\n' > "$accept_home/.codex/myautoapi-native-models.json"
 if run_shell_script "$accept_home" 'sk-accept-test\n' "$accept_home/output.txt"; then
   accept_output="$(<"$accept_home/output.txt")"
-  existing_block=$'本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml、auth.json 和模型列表。\n\n检测到已有配置，会先备份；config.toml 改写中转站接口和模型，去掉以前写入的完全访问设置和其它接口，其余设置保留。\n\n写入配置前会自动关闭 ChatGPT 软件和 Codex，正在运行的任务会中断。'
+  existing_block=$'脚本会配置 .codex 下的 config.toml、auth.json 和模型列表。Windows 和 macOS 会为当前用户安装模型检查工具，每 15 分钟运行一次。\n\n检测到已有配置，会先备份；config.toml 改写中转站接口和模型，去掉以前写入的完全访问设置和其它接口，其余设置保留。\n\n写入配置前会自动关闭 ChatGPT 软件和 Codex，正在运行的任务会中断。'
   config_backups="$(find "$accept_home/.codex" -name 'config.toml.bak.*' | wc -l)"
   auth_backups="$(find "$accept_home/.codex" -name 'auth.json.bak.*' | wc -l)"
   if [ "$config_backups" -eq 1 ] && [ "$auth_backups" -eq 1 ] &&
@@ -614,7 +614,7 @@ function Get-Process { }
 function Stop-Process { }
 function Invoke-WebRequest {
   [CmdletBinding()] param([string]$Uri, [hashtable]$Headers, [int]$TimeoutSec, [switch]$UseBasicParsing, [string]$OutFile)
-  if ($OutFile -and $Uri -eq "https://docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v1/catalog-windows-amd64.exe") {
+  if ($OutFile -and $Uri -eq "https://docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v2/catalog-windows-amd64.exe") {
     Copy-Item -LiteralPath "$env:MYAUTOAPI_TEST_HELPERS/catalog-windows-amd64.exe" -Destination $OutFile
     # 此处只测 PowerShell 配置与输入流程，Windows 原生探测由专门的测试覆盖。
     Set-Item Function:script:Invoke-CatalogProbe -Value { "native" }

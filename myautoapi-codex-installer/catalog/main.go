@@ -1,5 +1,5 @@
-// Temporary installer subprocess. Reads only the client's built-in catalog,
-// with disposable settings. The installer owns the actual configuration.
+// Read the bundled catalog in isolation. Periodic refresh updates only
+// the managed catalog and its single selector in the root config.
 package main
 
 import (
@@ -28,6 +28,7 @@ func (w *boundedOutput) Write(p []byte) (int, error) {
 
 func run(ctx context.Context, dir, home, exe string, limit int, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, exe, args...)
+	quiet(cmd)
 	cmd.Dir = dir
 	cmd.Env = probeEnv(dir, home, exe)
 	cmd.WaitDelay = time.Second
@@ -129,9 +130,19 @@ func prepare(ctx context.Context, home, output string) (string, error) {
 func main() {
 	home := flag.String("home", "", "Codex home (for locating installed clients only)")
 	output := flag.String("output", "", "new staging file")
+	action := flag.String("action", "probe", "probe, enable, refresh or disable")
 	flag.Parse()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	mode, err := prepare(ctx, *home, *output)
+	var mode string
+	var err error
+	switch *action {
+	case "probe":
+		mode, err = prepare(ctx, *home, *output)
+	case "enable", "refresh", "disable":
+		mode, err = manage(ctx, *home, *action)
+	default:
+		err = errCatalog
+	}
 	cancel()
 	if err != nil {
 		os.Exit(1)

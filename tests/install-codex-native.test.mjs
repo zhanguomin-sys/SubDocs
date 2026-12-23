@@ -71,7 +71,7 @@ test('published shell installer follows client upgrades, keeps native metadata a
       cwd: root, timeout: 20000, encoding: 'utf8', env: {
         PATH: bin + ':/usr/bin:/bin:/usr/sbin:/sbin', TMPDIR: root, HOME: home, LANG: 'en_US.UTF-8',
         MYAUTOAPI_KEY: 'sk-synthetic-offline-test', OPENAI_API_KEY: 'mock', MYAUTOAPI_CODEX_KEY: 'mock',
-        FAIL_MOVE: failMove, HELPERS: join(published, 'catalog/v1'),
+        FAIL_MOVE: failMove, HELPERS: join(published, 'catalog/v2'),
         ARTIFACT: 'catalog-' + process.platform + (process.arch === 'arm64' ? '-arm64' : '-amd64'),
       },
     })

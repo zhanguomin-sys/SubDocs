@@ -123,6 +123,37 @@ function Clear-CodexConfig {
   }
 }
 
+function Remove-ModelCheck {
+  $helper = Join-Path $CodexHome 'myautoapi-model-refresh\catalog-v2.exe'
+  if (-not (Test-Path -LiteralPath $helper -PathType Leaf)) { return }
+  $expected = "ff6ad73c910ccc62d5e83c18e8e5dc2c0b10cb0fb87a3986cdcb30e62d698969"
+  $temp = Join-Path ([IO.Path]::GetTempPath()) ("myautoapi-restore-" + [Guid]::NewGuid().ToString("N") + ".exe")
+  try {
+    Copy-Item -LiteralPath $helper -Destination $temp
+    if ((Get-FileHash -LiteralPath $temp -Algorithm SHA256).Hash -ne $expected) { throw "校验失败。" }
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $info.FileName = $temp
+    $info.Arguments = '--home "' + $CodexHome + '" --action disable'
+    $info.WorkingDirectory = [IO.Path]::GetDirectoryName($temp)
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.RedirectStandardOutput = $true
+    $info.EnvironmentVariables.Clear()
+    foreach ($name in @('USERPROFILE','LOCALAPPDATA','APPDATA','SystemRoot','SystemDrive','WINDIR','TEMP','TMP','PATH')) {
+      $value = [Environment]::GetEnvironmentVariable($name)
+      if ($value) { $info.EnvironmentVariables[$name] = $value }
+    }
+    $job = [Diagnostics.Process]::Start($info)
+    try {
+      if (-not $job.WaitForExit(45000) -or $job.ExitCode -ne 0 -or $job.StandardOutput.ReadToEnd().Trim() -cne "disabled") {
+        throw "任务未移除。"
+      }
+    } finally { $job.Dispose() }
+  } finally {
+    Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue
+  }
+}
+
 function Clear-CodexAuth {
   if (-not (Test-Path -LiteralPath $AuthFile -PathType Leaf)) {
     return
@@ -139,6 +170,7 @@ if (-not (Test-Path -LiteralPath $CodexHome -PathType Container)) {
 
 Clear-CodexConfig
 Clear-CodexAuth
+try { Remove-ModelCheck } catch { Write-Warning "未能移除定时模型检查，请使用新版助手恢复官方登录。" }
 
 Write-Host "Codex 自定义模型配置和登录凭据已清除。"
 Write-Host "请彻底退出 Codex，重新打开后使用官方账号登录。"

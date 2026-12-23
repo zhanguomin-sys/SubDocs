@@ -4,7 +4,7 @@ set -euo pipefail
 CODEX_BASE_URL="https://api.myautoapi.com"
 CODEX_MODEL="gpt-6.2-sol"
 CODEX_REASONING_EFFORT="xhigh"
-CATALOG_BASE="https://docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v1"
+CATALOG_BASE="https://docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v2"
 CODEX_HOME="$HOME/.codex"
 CONFIG_FILE="$CODEX_HOME/config.toml"
 AUTH_FILE="$CODEX_HOME/auth.json"
@@ -693,17 +693,17 @@ prepare_catalog() {
     machine=arm64
   fi
   case "$system/$machine" in
-    Darwin/arm64) artifact=catalog-darwin-arm64; expected="4b77109e8ea31f4431de81af336fc9bec3ef30da1e6a64b8908b331d0dffe0fd" ;;
-    Darwin/x86_64) artifact=catalog-darwin-amd64; expected="e5c9e635de2453e8ba3c1a4bbb5413394193f1a58f28630173d479eff51adb20" ;;
-    Linux/arm64|Linux/aarch64) artifact=catalog-linux-arm64; expected="dda066b3eed3356e2b47690d3b5a59f77e65b921c5d26633831e19d1a7e2d27d" ;;
-    Linux/x86_64|Linux/amd64) artifact=catalog-linux-amd64; expected="8e103dba5bbab446fdfcd95fa928bde125ed112872e8c353b5d948379f978799" ;;
+    Darwin/arm64) artifact=catalog-darwin-arm64; expected="8faeb59d55e349a88b2a3bee13ecfe40d195eb3658e953347608562c70b4b09b" ;;
+    Darwin/x86_64) artifact=catalog-darwin-amd64; expected="67ef635f55523e6f25c62c50e9d0b30df48a9b2d59247f01de7274001ee1c529" ;;
+    Linux/arm64|Linux/aarch64) artifact=catalog-linux-arm64; expected="9f2a71c9daa823ce2e173bc06ec3c5eb6ff2b3988741f76b592e640d7e422df2" ;;
+    Linux/x86_64|Linux/amd64) artifact=catalog-linux-amd64; expected="985fee451f6ce693b121b78888108a3be824a8c72620d7469ec337050361671a" ;;
     *)
       printf '暂不支持 %s/%s，未修改配置。\n' "$system" "$machine" >&2
       return 1
       ;;
   esac
 
-  say "正在下载并校验临时模型检查工具（约 3 MB），网速较慢时请稍候。"
+  say "正在下载并校验模型检查工具（约 3 MB），网速较慢时请稍候。"
   if ! curl -q -fsSL --proto '=https' --connect-timeout 25 --max-time 600 --speed-limit 1 --speed-time 60 "$CATALOG_BASE/$artifact" -o "$helper"; then
     printf '%s\n' "模型检查工具下载失败，未修改配置。请检查网络后重试。" >&2
     return 1
@@ -737,7 +737,7 @@ prepare_catalog() {
       if [ -f "$stage/myautoapi-native-models.json" ] && [ -s "$stage/myautoapi-native-models.json" ] &&
          [ ! -L "$stage/myautoapi-native-models.json" ]; then
         CATALOG_FILE="$CODEX_HOME/myautoapi-native-models.json"
-        say "将保留 Codex 原生模型并补齐缺失项。更新 Codex 后可重新运行本命令刷新列表。"
+        say "将保留 Codex 原生模型并补齐缺失项。若客户端已打开，请重启后查看。"
         if [ "$mode" = merged-no-persistent ]; then
           say "未确认当前 Codex 支持 Persistent，补入的 GPT-6.3-Astra 将保留 Ultra。"
         fi
@@ -819,7 +819,7 @@ main() {
 
   say "欢迎使用 MyAutoAPI 中转站 Codex 一键配置脚本。"
   say ""
-  say "本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml、auth.json 和模型列表。"
+  say "脚本会配置 .codex 下的 config.toml、auth.json 和模型列表。Windows 和 macOS 会为当前用户安装模型检查工具，每 15 分钟运行一次。"
 
   show_write_plan
   say ""
@@ -844,6 +844,16 @@ main() {
   fi
   stop_running_clients
   write_codex_files "$api_key"
+  if [ "$(uname -s)" = Darwin ]; then
+    local refresh
+    refresh="$(/usr/bin/env -i HOME="$HOME" PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" \
+      "$stage/catalog" --home "$CODEX_HOME" --action enable </dev/null 3<&-)" || refresh=failed
+    case "$refresh" in
+      pending) say "已启用模型自动检查，15 分钟后重试。" ;;
+      native|merged|merged-no-persistent) say "模型自动检查已启用。切回官方登录时可用还原脚本移除任务。" ;;
+      *) say "本次配置已写入，但未能启用模型自动检查。请确认系统允许后台任务后重新接入。" ;;
+    esac
+  fi
   cleanup_install
   trap - EXIT
 

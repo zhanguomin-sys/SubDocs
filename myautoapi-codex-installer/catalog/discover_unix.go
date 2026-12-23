@@ -5,11 +5,14 @@ package main
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
 )
+
+func quiet(*exec.Cmd) {}
 
 func probeEnv(dir, home, exe string) []string {
 	return []string{"HOME=" + dir, "CODEX_HOME=" + home, "TMPDIR=" + dir, "LANG=en_US.UTF-8",

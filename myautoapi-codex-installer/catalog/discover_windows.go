@@ -30,6 +30,7 @@ func storeApps(ctx context.Context) []string {
     Sort-Object Version -Descending | ForEach-Object { $_.InstallLocation }
 }`
 	cmd := exec.CommandContext(ctx, ps, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", query)
+	quiet(cmd)
 	cmd.Dir = dir
 	cmd.Env = append(probeEnv(dir, dir, ps),
 		"PSModulePath="+filepath.Join(filepath.Dir(ps), "Modules"),

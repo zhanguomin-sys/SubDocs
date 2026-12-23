@@ -3,8 +3,8 @@ $ErrorActionPreference = "Stop"
 $CodexBaseUrl = "https://api.myautoapi.com"
 $CodexModel = "gpt-6.2-sol"
 $CodexReasoningEffort = "xhigh"
-$CatalogUrl = "https://docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v1/catalog-windows-amd64.exe"
-$CatalogSha256 = "c9045a33db1ec07a6539516094acc66770b4edc8ef9196e94511f7395889c49a"
+$CatalogUrl = "https://docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v2/catalog-windows-amd64.exe"
+$CatalogSha256 = "ff6ad73c910ccc62d5e83c18e8e5dc2c0b10cb0fb87a3986cdcb30e62d698969"
 $UsageUrl = "$CodexBaseUrl/v1/usage"
 
 $CodexHome = Join-Path $HOME ".codex"
@@ -474,10 +474,11 @@ function Get-CodexConfig([string]$Old, [bool]$UseMerged) {
 }
 
 # 只允许本机路径与系统变量传给模型检查程序。它会另建隔离目录读取 Codex 原生模型。
-function Invoke-CatalogProbe([string]$Helper, [string]$OutputPath) {
+function Invoke-CatalogProbe([string]$Helper, [string]$OutputPath, [string]$Action = 'probe') {
   $info = New-Object System.Diagnostics.ProcessStartInfo
   $info.FileName = $Helper
   $info.Arguments = '--home "' + $CodexHome + '" --output "' + $OutputPath + '"'
+  if ($Action -eq 'enable') { $info.Arguments = '--home "' + $CodexHome + '" --action enable' }
   $info.WorkingDirectory = [IO.Path]::GetDirectoryName($Helper)
   $info.UseShellExecute = $false
   $info.CreateNoWindow = $true
@@ -506,35 +507,30 @@ function Invoke-CatalogProbe([string]$Helper, [string]$OutputPath) {
   }
 }
 
-function Get-CatalogFile([string]$OutputPath) {
-  $temp = Join-Path ([IO.Path]::GetTempPath()) ("myautoapi-catalog-" + [Guid]::NewGuid().ToString("N") + ".exe")
+function Get-CatalogFile([string]$OutputPath, [string]$temp) {
   try {
-    try {
-      Invoke-WebRequest -Uri $CatalogUrl -OutFile $temp -TimeoutSec 600 -UseBasicParsing -ErrorAction Stop
-    } catch {
-      throw "模型检查程序下载失败，未修改配置。请检查网络后重试。"
-    }
-    if ((Get-FileHash -LiteralPath $temp -Algorithm SHA256).Hash -ne $CatalogSha256) {
-      throw "模型检查程序校验失败，未修改配置。请重新运行安装命令。"
-    }
-    try {
-      $mode = Invoke-CatalogProbe $temp $OutputPath
-    } catch {
-      throw "无法读取 Codex 原生模型列表，未修改配置。请确认已安装或更新 Codex 后重试。"
-    }
-    if ($mode -ceq 'native' -and -not (Test-Path -LiteralPath $OutputPath)) {
+    Invoke-WebRequest -Uri $CatalogUrl -OutFile $temp -TimeoutSec 600 -UseBasicParsing -ErrorAction Stop
+  } catch {
+    throw "模型检查程序下载失败，未修改配置。请检查网络后重试。"
+  }
+  if ((Get-FileHash -LiteralPath $temp -Algorithm SHA256).Hash -ne $CatalogSha256) {
+    throw "模型检查程序校验失败，未修改配置。请重新运行安装命令。"
+  }
+  try {
+    $mode = Invoke-CatalogProbe $temp $OutputPath
+  } catch {
+    throw "无法读取 Codex 原生模型列表，未修改配置。请确认已安装或更新 Codex 后重试。"
+  }
+  if ($mode -ceq 'native' -and -not (Test-Path -LiteralPath $OutputPath)) {
+    return $mode
+  }
+  if ($mode -cin @('merged','merged-no-persistent') -and (Test-Path -LiteralPath $OutputPath -PathType Leaf)) {
+    $file = Get-Item -LiteralPath $OutputPath -Force
+    if ($file.Length -gt 0 -and -not ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
       return $mode
     }
-    if ($mode -cin @('merged','merged-no-persistent') -and (Test-Path -LiteralPath $OutputPath -PathType Leaf)) {
-      $file = Get-Item -LiteralPath $OutputPath -Force
-      if ($file.Length -gt 0 -and -not ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-        return $mode
-      }
-    }
-    throw "模型检查结果无效，未修改配置。请更新 Codex 后重试。"
-  } finally {
-    Remove-Item -LiteralPath $temp -Force -ErrorAction SilentlyContinue
   }
+  throw "模型检查结果无效，未修改配置。请更新 Codex 后重试。"
 }
 
 # 同目录内原子替换，避免目标被占用时先删除旧文件。
@@ -619,7 +615,7 @@ function Write-CodexFiles([string]$ApiKey, [string]$CatalogTemp) {
 
 Say "欢迎使用 MyAutoAPI 中转站 Codex 一键配置脚本。"
 Say ""
-Say "本脚本不会安装、修改任何软件，只会配置用户目录下 .codex 文件夹中的 config.toml、auth.json 和模型列表。"
+Say "脚本会配置 .codex 下的 config.toml、auth.json 和模型列表。Windows 和 macOS 会为当前用户安装模型检查工具，每 15 分钟运行一次。"
 if ($UseAssistantKey) {
   Say "Windows 版会同时保存接入助手共用的用户密钥。"
 }
@@ -632,10 +628,11 @@ Say ""
 $ApiKey = Get-CheckedApiKey
 
 [void][IO.Directory]::CreateDirectory($CodexHome)
+$CatalogHelper = Join-Path ([IO.Path]::GetTempPath()) ("myautoapi-catalog-" + [Guid]::NewGuid().ToString("N") + ".exe")
 $CatalogTemp = Join-Path $CodexHome (".models.json.tmp." + [Guid]::NewGuid().ToString("N"))
 try {
-  Say "正在下载并校验临时模型检查工具（约 3 MB），网速较慢时请稍候。"
-  $mode = Get-CatalogFile $CatalogTemp
+  Say "正在下载并校验模型检查工具（约 3 MB），网速较慢时请稍候。"
+  $mode = Get-CatalogFile $CatalogTemp $CatalogHelper
   $staged = if ($mode -ceq 'native') { "" } else { $CatalogTemp }
   $targets = @($ConfigFile, $AuthFile)
   if ($staged) { $targets += $CatalogFile }
@@ -649,14 +646,25 @@ try {
   }
   $StopResult = Stop-RunningClients
   Write-CodexFiles -ApiKey $ApiKey -CatalogTemp $staged
+  try {
+    $refresh = Invoke-CatalogProbe $CatalogHelper '' 'enable'
+    if ($refresh -ceq 'pending') {
+      Say "已启用模型自动检查，15 分钟后重试。"
+    } elseif ($refresh -cin @('native','merged','merged-no-persistent')) {
+      Say "模型自动检查已启用。切回官方登录时可用还原脚本移除任务。"
+    } else { throw "未确认任务状态。" }
+  } catch {
+    Write-Warning "本次配置已写入，但未能启用模型自动检查。请确认系统允许创建计划任务后重新接入。"
+  }
 } finally {
+  Remove-Item -LiteralPath $CatalogHelper -Force -ErrorAction SilentlyContinue
   Remove-Item -LiteralPath $CatalogTemp -Force -ErrorAction SilentlyContinue
 }
 
 if ($mode -ceq 'native') {
   Say "原生模型已齐全，模型列表将随 Codex 更新。"
 } else {
-  Say "已保留原生模型并补齐缺失项。更新 Codex 后可再次运行快速开始命令以刷新列表。"
+  Say "已保留原生模型并补齐缺失项。若客户端已打开，请重启后查看。"
   if ($mode -ceq 'merged-no-persistent') {
     Say "未能确认客户端支持 Persistent，已保留 Ultra。"
   }

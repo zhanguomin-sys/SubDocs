@@ -69,17 +69,21 @@ test('the helper embeds the original five definitions solely as supplements', as
 test('each supported platform downloads the matching hash-pinned helper', async () => {
   for (const [name, path] of installers) {
     const script = await readFile(path, 'utf8')
+    const restore = await readFile(new URL(name === 'Shell' ? 'restore.sh' : 'restore.ps1', path), 'utf8')
     assert.doesNotMatch(script, /myautoapi-five-models\.json/)
+    assert.ok(script.includes('15 分钟'))
+    assert.ok(restore.includes('--action disable'))
     assert.ok(script.includes('model_catalog_json'))
     assert.ok(script.includes('myautoapi-native-models.json'))
-    assert.ok(script.includes('https://docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v1'))
+    assert.ok(script.includes('https://docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v2'))
     const targets = name === 'Shell'
       ? ['linux-amd64', 'linux-arm64', 'darwin-amd64', 'darwin-arm64']
       : ['windows-amd64.exe']
     for (const target of targets) {
       const file = 'catalog-' + target
-      const bytes = await readFile(new URL('catalog/v1/' + file, path))
+      const bytes = await readFile(new URL('catalog/v2/' + file, path))
       const hash = createHash('sha256').update(bytes).digest('hex')
+      if (!target.startsWith('linux')) assert.ok(restore.includes(hash), 'restore must verify the installed helper')
       assert.ok(bytes.length > 0 && bytes.length < 25 * 1024 * 1024)
       if (name === 'Shell') {
         assert.ok(script.includes(`artifact=${file}; expected="${hash}"`))
@@ -103,7 +107,7 @@ test('Windows installer shares the assistant credential and keeps both provider 
 }, async () => {
   const home = await mkdtemp(join(tmpdir(), 'myautoapi-install-test-'))
   const installer = await readFile(installers[1][1], 'utf8')
-  const helper = await readFile(new URL('catalog/v1/catalog-windows-amd64.exe', installers[1][1]))
+  const helper = await readFile(new URL('catalog/v2/catalog-windows-amd64.exe', installers[1][1]))
   const installerPath = join(home, 'install.ps1')
   const scriptPath = join(home, 'test.ps1')
   const helperPath = join(home, 'catalog.exe')
@@ -118,6 +122,7 @@ test('Windows installer shares the assistant credential and keeps both provider 
   assert.match(installer, /Invoke-CatalogProbe \$temp \$OutputPath/)
   const isolated = installer
     .replace('Invoke-CatalogProbe $temp $OutputPath', 'Invoke-TestProbe $temp $OutputPath')
+    .replace("Invoke-CatalogProbe $CatalogHelper '' 'enable'", "Invoke-TestEnable")
     .replaceAll('[Environment]::', '[TestEnvironment]::')
     .replace('[TestEnvironment]::OSVersion', '[Environment]::OSVersion')
   const harness = String.raw`
@@ -135,7 +140,7 @@ function Read-Host { throw 'Unexpected prompt' }
 function Invoke-WebRequest {
   [CmdletBinding()] param($Uri, $Headers, $TimeoutSec, [switch]$UseBasicParsing, $OutFile)
   if ($OutFile) {
-    if ($Uri -ne 'https://docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v1/catalog-windows-amd64.exe') {
+    if ($Uri -ne 'https://docs.myautoapi.com/install/myautoapi-codex-installer/catalog/v2/catalog-windows-amd64.exe') {
       throw 'Unexpected helper URL'
     }
     Copy-Item -LiteralPath $env:MYAUTOAPI_TEST_HELPER -Destination $OutFile
@@ -148,6 +153,7 @@ function Invoke-WebRequest {
   $script:validated = $true
   return @{StatusCode = 200; Content = '{"isValid":true}'}
 }
+function Invoke-TestEnable { $script:enabled = $true; return "native" }
 function Invoke-TestProbe($Helper, $OutputPath) {
   $script:probed = $true
   if ($scenario -eq 'failure') { throw 'Probe failed' }
@@ -172,6 +178,7 @@ try {
 }
 if ($failed -ne ($reject -or $rollback)) { throw 'Unexpected installer result' }
 if (-not $script:validated -or [bool]$script:probed -ne ($scenario -ne 'corrupt')) { throw 'Unexpected validation or probe' }
+if ([bool]$script:enabled -eq $failed) { throw 'Schedule only after successful commit' }
 if ([bool]$script:checkedClients -eq $reject) { throw 'Unexpected process check' }
 foreach ($scope in 'User','Process') {
   $want = if ($failed) { 'prior' } else { $expected }

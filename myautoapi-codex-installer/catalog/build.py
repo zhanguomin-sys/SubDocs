@@ -8,7 +8,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ROOT.parent / "docs/public/install/myautoapi-codex-installer"
-VERSION = "v1"
+VERSION = "v2"
 TARGETS = ["darwin-arm64", "darwin-amd64", "linux-arm64", "linux-amd64", "windows-amd64"]
 
 
@@ -18,6 +18,7 @@ def build():
     if subprocess.check_output(["go", "env", "GOVERSION"], env=env, text=True).strip() != "go1.25.0":
         raise SystemExit("Use Go 1.25.0 to reproduce the release")
     scripts = {ext: (ROOT / "install" / ("install." + ext)).read_text() for ext in ["sh", "ps1"]}
+    restore = {ext: (ROOT / "install" / ("restore." + ext)).read_text() for ext in scripts}
     folder = PUBLIC / "catalog" / VERSION
     with tempfile.TemporaryDirectory() as tmp:
         for target in TARGETS:
@@ -25,13 +26,18 @@ def build():
             ps = system == "windows"
             name = "catalog-" + target + (".exe" if ps else "")
             exe = Path(tmp) / name
-            subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-ldflags=-s -w",
+            subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-ldflags=-s -w" + (" -H=windowsgui" if ps else ""),
                             "-o", str(exe), "./catalog"], cwd=ROOT, check=True,
                            env=dict(env, GOOS=system, GOARCH=arch))
             digest = hashlib.sha256(exe.read_bytes()).hexdigest()
             print(name, digest, flush=True)
             ext = "ps1" if ps else "sh"
             start = r'\$CatalogSha256 = "' if ps else fr'artifact={name}; expected="'
+            if system in ("windows", "darwin"):
+                old = re.search(start + r'([a-f0-9]{64})"', scripts[ext])[1]
+                if restore[ext].count(old) != 1:
+                    raise SystemExit(f"Missing restore pin for {name}")
+                restore[ext] = restore[ext].replace(old, digest)
             scripts[ext], n = re.subn('(' + start + r')[^"]+"', lambda m: m[1] + digest + '"', scripts[ext])
             if n != 1:
                 raise SystemExit(f"Missing SHA pin for {name}")
@@ -44,8 +50,10 @@ def build():
             if n != 1:
                 raise SystemExit(f"Missing versioned URL for {ext}")
             data = (script.replace("\n", "\r\n") if ext == "ps1" else script).encode()
+            cleanup = restore[ext].replace("\n", "\r\n") if ext == "ps1" else restore[ext]
             for dest in (ROOT / "install", PUBLIC):
                 (dest / ("install." + ext)).write_bytes(data)
+                (dest / ("restore." + ext)).write_bytes(cleanup.encode())
 
 
 if __name__ == "__main__":

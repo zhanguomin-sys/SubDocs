@@ -40,7 +40,7 @@ Linux 使用本机已有 Node.js 16+，脚本不会自动安装依赖。模型�
 
 1. 在终端明文输入 MyAutoAPI中转站API Key。Key 必须以 `sk-` 开头；输入为空或格式错误时会提示重新输入。
 2. 脚本先通过 `/v1/usage` 检查 Key；无效或停用的 Key 需要重新输入。余额为零时提示充值，网络异常时说明未完成在线检查并继续配置。已有文件先创建时间戳备份。
-3. 脚本校验并临时运行模型检查工具。若无法读取客户端的原生列表，脚本会在关闭客户端和写入配置前停止。
+3. 脚本校验并运行模型检查工具。若无法读取客户端的原生列表，脚本会在关闭客户端和写入配置前停止。
 4. 写入配置前，脚本自动关闭当前用户下名称为 `codex` 和 `chatgpt` 的进程，包括 ChatGPT 软件、Codex CLI 和 VS Code 的 Codex 插件，正在运行的任务会中断。脚本只关闭，不重新打开；关闭失败时提示重启电脑，未检测到时提示启动软件测试。
 5. 重新打开 App 并新建任务，或启动新的 Codex CLI 会话，发送 `测试`。
 
@@ -56,9 +56,9 @@ Windows 默认使用 `myautoapi`，接口地址为 `https://api.myautoapi.com/v1
 
 macOS、Linux 和 WSL 默认使用 `OpenAI`，同时保留旧会话的 `myautoapi`。两个 provider 通过 `auth.json` 使用本次输入的密钥。
 
-检查工具优先读取桌面版内置后端，也支持独立的 Codex CLI。它在隔离的临时目录执行 `debug models --bundled`，保留原生模型的顺序、隐藏状态和未知字段。`install/models.json` 只提供缺失项的定义。补入的 GPT-6.3-Astra 置顶，只有隔离兼容性检查通过时才增加 Persistent。检查工具在脚本结束时删除。
+检查工具优先读取桌面版内置后端，也支持独立的 Codex CLI。它在隔离的临时目录执行 `debug models --bundled`，保留原生模型的顺序、隐藏状态和未知字段。`install/models.json` 只提供缺失项的定义。补入的 GPT-6.3-Astra 置顶，只有隔离兼容性检查通过时才增加 Persistent。Windows 和 macOS 会把校验后的工具保存在 `~/.codex/myautoapi-model-refresh`，Linux 仅临时运行。
 
-原生列表齐全时不写入 `model_catalog_json`，后续列表随客户端更新。缺少模型时，脚本生成 `~/.codex/myautoapi-native-models.json` 并引用它。升级客户端后再次运行原命令会从新版本重新合并，齐全时解除引用。没有后台任务。旧版固定列表与其他自定义列表文件原样保留。
+原生列表齐全时不写入 `model_catalog_json`，后续列表随客户端更新。缺少模型时，脚本生成 `~/.codex/myautoapi-native-models.json` 并引用它。Windows 和 macOS 在用户登录后每 15 分钟检查一次本机后端路径、文件大小、修改时间和模型目录摘要，发生变化时重新合并，齐全时解除引用。检查结束即退出，读取失败时保留原配置，下次重试。恢复官方登录时移除计划任务或 LaunchAgent。Linux 仍需重新运行命令刷新。旧版固定列表与其他自定义列表文件原样保留。
 
 新配置写入上述接口、默认模型和推理强度字段。已有配置保留其它内容，但会清理旧 provider、根级复核模型/推理强度/沙盒/审批/网络字段、旧的 `model_catalog_json`、`profile` 和强制登录设置；旧文件有备份。`[features]`、`[windows]` 等其它段保留。重新接入后，需要国产模型时再次运行国产模型导入入口。脚本不替用户启用完全访问或额外功能。
 

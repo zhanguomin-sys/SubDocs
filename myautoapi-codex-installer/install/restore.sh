@@ -151,6 +151,17 @@ clear_auth() {
   chmod 600 "$AUTH_FILE" 2>/dev/null || true
 }
 
+remove_model_check() {
+  local dir="$CODEX_HOME/myautoapi-model-refresh" digest
+  [ "$(uname -s)" = Darwin ] && [ -f "$dir/catalog-v2" ] && [ ! -L "$dir" ] || return 0
+  digest="$(/usr/bin/shasum -a 256 < "$dir/catalog-v2")" || return 1
+  case "$digest" in
+    8faeb59d55e349a88b2a3bee13ecfe40d195eb3658e953347608562c70b4b09b\ *|67ef635f55523e6f25c62c50e9d0b30df48a9b2d59247f01de7274001ee1c529\ *)
+      /usr/bin/env -i HOME="$HOME" PATH="/usr/bin:/bin" "$dir/catalog-v2" --home "$CODEX_HOME" --action disable </dev/null >/dev/null ;;
+    *) return 1 ;;
+  esac
+}
+
 main() {
   if [ ! -d "$CODEX_HOME" ]; then
     say "未找到 Codex 配置，无需还原。"
@@ -160,6 +171,7 @@ main() {
   umask 077
   clean_config
   clear_auth
+  remove_model_check || say "未能移除定时模型检查，请使用新版助手恢复官方登录。"
 
   say "Codex 自定义模型配置和登录凭据已清除。"
   say "请彻底退出 Codex，重新打开后使用官方账号登录。"
