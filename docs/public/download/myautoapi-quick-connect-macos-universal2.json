@@ -1,8 +1,8 @@
 {
-  "version": "1.3.19",
-  "path": "/download/quick-connect/myautoapi-quick-connect-1.3.19-macos-universal2.zip",
-  "sha256": "e0a2b212caa73025f9036730d519e3cd3ef7de85b1413893e2c164207c7dcae8",
-  "size": 24873803,
+  "version": "1.3.20",
+  "path": "/download/quick-connect/myautoapi-quick-connect-1.3.20-macos-universal2.zip",
+  "sha256": "54f21a603ec0cb6778f58418be427c11d7c089a0625818f536006e352990df34",
+  "size": 24843843,
   "minimum_macos": "12.0",
   "architectures": [
     "x86_64",

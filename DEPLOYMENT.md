@@ -17,7 +17,7 @@ node --test tests/*.test.mjs
 - `docs/public/install/myautoapi-codex-installer/install.ps1`
 - `docs/public/install/myautoapi-codex-installer/install.sh`
 - `docs/public/install/myautoapi-codex-installer/restore.ps1` 和 `restore.sh`
-- `docs/public/install/myautoapi-codex-installer/catalog/v2/` 下的五个模型检查程序
+- `docs/public/install/myautoapi-codex-installer/catalog/v2/` 下的历史文件（仅用于旧版兼容）
 - `docs/public/install/codex-models.ps1`
 - `docs/public/install/codex-models.sh`
 - `docs/public/install/myautoapi-imagines-tool/install.ps1`
@@ -29,19 +29,27 @@ node --test tests/*.test.mjs
 - `docs/public/download/myautoapi-quick-connect-macos-universal2.json`
 - 两份清单的 `path` 指向的 EXE 和 ZIP 文件
 
-### 快速开始的模型检查工具
+### 快速开始与接入助手
 
-在 `myautoapi-codex-installer` 目录使用 Go 1.25.0，运行 `go test ./...` 和 `python3 catalog/build.py`。构建脚本将五个可执行文件写入站点的版本目录，并同步安装和还原脚本中的 SHA-256。助手内置的压缩文件须与对应平台的检查程序逐字节一致。构建输入包括 `install/models.json` 中的补充模型定义。
+Windows v1.3.15、macOS v1.3.20 和两条终端命令均由 Codex 自行管理模型发现、缓存和刷新。接入时移除旧的根级 `model_catalog_json` 引用，保留旧文件，不另建模型目录、系统定时任务或后台服务。旧版恢复脚本和已发布的检查程序归档继续保留。
 
-版本目录使用永久缓存。更改工具时，先递增 `catalog/build.py` 的 `VERSION`，同步 `docs/public/_headers` 和测试中的版本路径，保留已发布目录。在仓库根目录运行 `node --test tests/install-codex-native.test.mjs` 可用模拟客户端和真实检查程序验证当前 Unix 平台的安装、升级与回滚。发布后核对四个脚本内容和五个下载文件的 SHA-256。回滚时恢复之前的脚本与文档，保留已发布的版本目录供仍持有旧脚本的客户端使用。
+将 `myautoapi-codex-installer/install/` 下的两份安装脚本同步到站点目录。发布时无需构建旧版检查程序。Windows 上用 Windows PowerShell 5.1 和 PowerShell 7 执行 `tests/install-codex-config.test.mjs` 的隔离测试。macOS 和 Linux 上用 `tests/install-codex-native.test.mjs` 检查实际分发的 Shell 脚本。覆盖首次接入、旧列表引用解除、保留缓存和 MCP、重复运行及失败回滚。使用模拟接口和临时用户目录，未使用真实账号请求模型。
 
-### 最近一次快速开始更新交接
+发布后核对两个助手的清单、下载文件及以下脚本的 SHA-256。回退时恢复上一版清单、脚本和文档，保留所有历史版本下载。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| Windows v1.3.15 EXE | `578685e43ba7eae19311ae3b591b124cb957db4e0cd8262a3623586bc5cc1f66` |
+| macOS v1.3.20 ZIP | `54f21a603ec0cb6778f58418be427c11d7c089a0625818f536006e352990df34` |
+| install.ps1（CRLF） | `26e14ff050c35ea55fccd665306a8d8ee8edd238215ed4af01e1fc0c2c66b8d7` |
+| install.ps1（Git 中的 LF） | `01cf6830703b31ece42d5d559dc94d0afdc998efa55175d800392ec3b2698579` |
+| install.sh | `efb91733db780a752433dcda86468a8897e8940d5f5eaa47d19fbc0c1e55ba68` |
+
+### 历史模型检查工具（v1 和 v2）
+
+以下记录仅供回退和历史复现使用。已发布的 `catalog/v2/` 文件使用永久缓存，继续保留。
 
 2026-12-21 的历史版本见 [78a465e](https://github.com/zhanguomin-sys/SubDocs/commit/78a465e4cdccc162229fb78927440ed199ec9398)，原生模型合并功能见其父提交 [3243bba](https://github.com/zhanguomin-sys/SubDocs/commit/3243bba550891f1c10ea4ed7f75f30c9e2ef4284)。
-
-Windows v1.3.14 和快速开始的两个命令共用 v2 检查程序。macOS 助手 v1.3.20 保留 Codex 原生模型管理，不创建操作系统定时任务。自动刷新不会修改用户选择的模型、推理强度或自定义目录。Linux 仍按次运行。
-
-模型检查工具固定在 `catalog/v2/`。Windows 和 macOS 助手内置相同的检查程序，终端安装和还原脚本也会校验对应的 SHA-256。该目录使用永久缓存，发布后保留。
 
 | 文件 | SHA-256 |
 | --- | --- |
@@ -59,9 +67,9 @@ v2 验证使用模拟升级和本地服务。Windows 两台隔离主机验证了
 
 ### 本地构建来源和验证范围
 
-Windows 助手 v1.3.14 使用已验证的 x64 EXE，内置生图工具 v0.12.2。
+Windows 助手 v1.3.15 使用已验证的 x64 EXE，内置生图工具 v0.12.2。
 
-macOS 助手 v1.3.20 对应本地提交 `551c1c2`，内置生图工具 v0.13.1，通用 ZIP 已完成 Apple 芯片和 Intel 架构的静态校验。站点提供含首次打开说明的通用 ZIP。DMG 超出 [Cloudflare Pages 的 25 MiB 单文件上限](https://developers.cloudflare.com/pages/platform/limits/)，不放入站点。内测版使用临时签名，尚未通过 Apple 公证。本条说的是接入助手的 Mac 构建范围。不要把接入助手的启动验证当作生图工具终端入口的验收。
+macOS 助手 v1.3.20 对应本地提交 `551c1c2`，内置生图工具 v0.13.1，私有仓库 Actions 运行 `51491917029` 在 macOS 15.8.3 的 Apple 芯片和 Intel 上分别验证了同一份 ZIP 和 DMG，含原生启动、窗口、WebKit、签名、内置工具安装修复和快速开始 Shell 测试。分发的 ZIP 直接取自该次运行产物。站点提供含首次打开说明的通用 ZIP。DMG 超出 [Cloudflare Pages 的 25 MiB 单文件上限](https://developers.cloudflare.com/pages/platform/limits/)，不放入站点。内测版使用临时签名，尚未通过 Apple 公证。本条说的是接入助手的 Mac 构建范围。不要把接入助手的启动验证当作生图工具终端入口的验收。
 
 macOS 接入助手必须使用仓库工作流指定的 Go 1.25.0 构建。`.github/workflows/mac-quick-connect.yml` 和通用版工作流均通过 `actions/setup-go@v6` 固定 `go-version: '1.25.0'`。本地复现时也要使用 Go 1.25.0，并设置 `GOTOOLCHAIN=local`、`GOENV=off` 和 `GOWORK=off`。不要用其他 Go 版本生成 Universal 2 包，否则可能产生不同的 Mach-O 系统版本标记、签名输入或校验摘要。
 
