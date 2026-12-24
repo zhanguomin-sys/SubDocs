@@ -33,6 +33,6 @@ Cloudflare Pages 的构建命令为 `npm run docs:build`，产物目录为 `docs
 | Codex 一键配置 | `myautoapi-codex-installer/` | `docs/public/install/myautoapi-codex-installer/` |
 | Codex 国产模型导入 | `myautoapi-codex-installer/codex-domestic-models/` | `docs/public/install/codex-models.ps1`、`codex-models.sh` |
 | 终端生图工具 v0.15.0 | `myautoapi-imagines-tool/release/` | `docs/public/install/myautoapi-imagines-tool/` |
-| 接入助手 | Windows x64 v1.3.16、macOS Universal 2 v1.3.21 内测 | `docs/public/download/` |
+| 接入助手 | Windows x64 v1.3.17、macOS Universal 2 v1.3.22 内测 | `docs/public/download/` |
 
 终端版覆盖 Windows x64、Linux x64 和两种 Mac 架构。稳定安装入口、版本清单和 `current/` 需与新版本归档一起更新。助手下载卡片从各自 JSON 清单读取版本、文件名和大小。具体来源、验证和回退见[发布说明](DEPLOYMENT.md)。
