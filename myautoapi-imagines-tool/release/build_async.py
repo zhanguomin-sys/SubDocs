@@ -8,8 +8,8 @@ import subprocess
 import sys
 import tempfile
 
-VERSION = '0.13.1'
-MAC_ZIP_SHA = '5c59df37c7d1866e03171da7d35bafd53ece26429ed1149686d32c1cbdd2202e'
+VERSION = '0.15.0'
+MAC_ZIP_SHA = '62ba15f673b840d145e2b6932c8d85d3bce3a74adb23de72e420c3d4a323b54c'
 PUBLIC = Path(__file__).resolve().parents[2] / 'docs/public/install/myautoapi-imagines-tool'
 PLATFORMS = ('windows/amd64', 'darwin/arm64', 'darwin/amd64', 'linux/amd64')
 

@@ -10,7 +10,7 @@ import test from 'node:test'
 
 const entryRoot = new URL('../docs/public/install/myautoapi-imagines-tool/', import.meta.url)
 const portRelease = 'releases/v0.9.7-upstream-af1c363/'
-const publishedVersion = '0.13.1'
+const publishedVersion = '0.15.0'
 const publishedPrefix = `releases/v${publishedVersion}/myautoapi-imagines-tool-v${publishedVersion}-`
 const portPrefix = portRelease + 'myautoapi-imagines-tool-v0.9.7-'
 const platforms = {

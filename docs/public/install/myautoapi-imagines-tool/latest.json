@@ -1,26 +1,26 @@
 {
-  "version": "0.13.1",
-  "release": "V0.13.1",
+  "version": "0.15.0",
+  "release": "V0.15.0",
   "files": {
     "windows/amd64": {
-      "path": "releases/v0.13.1/myautoapi-imagines-tool-v0.13.1-windows-amd64.exe",
-      "sha256": "6980a9bcb5fb29be3e1ce0b71951b2bfd0e91c8c1d048fbf239b0c090eb0ecea",
-      "size": 7857664
+      "path": "releases/v0.15.0/myautoapi-imagines-tool-v0.15.0-windows-amd64.exe",
+      "sha256": "1119da3e4c4b28f0e864e8d9504d637a10eccdf8920209b9319cc70edbc4499f",
+      "size": 7899648
     },
     "darwin/arm64": {
-      "path": "releases/v0.13.1/myautoapi-imagines-tool-v0.13.1-darwin-arm64",
-      "sha256": "1393b567939494aeaa054bb927655a6ca441efa0fcbb3e24256212d8880d8d66",
-      "size": 7300320
+      "path": "releases/v0.15.0/myautoapi-imagines-tool-v0.15.0-darwin-arm64",
+      "sha256": "dff8726088fdd8b462a2f6541e45c7b4970e1387edde5cc368ff620ea11af6f5",
+      "size": 7333952
     },
     "darwin/amd64": {
-      "path": "releases/v0.13.1/myautoapi-imagines-tool-v0.13.1-darwin-amd64",
-      "sha256": "d4c7c1d9b5681465f4d99f8950956c2555746127fffcb0d9052dac2ef782c541",
-      "size": 7890864
+      "path": "releases/v0.15.0/myautoapi-imagines-tool-v0.15.0-darwin-amd64",
+      "sha256": "e534ca893995c5f7b2571296648f35862f879a7a97337d6b4aeb49d3a8cc68be",
+      "size": 7932752
     },
     "linux/amd64": {
-      "path": "releases/v0.13.1/myautoapi-imagines-tool-v0.13.1-linux-amd64",
-      "sha256": "ccd11365e7e8e8ae03281c115863f022e976e20045c22a4c81eae094e980fa95",
-      "size": 7663800
+      "path": "releases/v0.15.0/myautoapi-imagines-tool-v0.15.0-linux-amd64",
+      "sha256": "d53cbceb18365659a41bf2e384198cf30a74e69be039bb3c748486a048231c80",
+      "size": 7704760
     }
   }
 }

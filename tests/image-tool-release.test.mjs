@@ -6,11 +6,11 @@ import test from 'node:test'
 const publicRoot = new URL('../docs/public/', import.meta.url)
 const entryRoot = new URL('install/myautoapi-imagines-tool/', publicRoot)
 const releasesRoot = new URL('releases/', entryRoot)
-const version = '0.13.1'
+const version = '0.15.0'
 const releaseRoot = new URL(`v${version}/`, releasesRoot)
 const currentRoot = new URL('current/', entryRoot)
 const previousReleases = [
-  'v0.13.0',
+  'v0.13.1', 'v0.13.0',
   'v0.8.1', 'v0.8.2', 'v0.9.1', 'v0.9.11', 'v0.9.2', 'v0.9.2-upstream-c28a911', 'v0.9.7-upstream-af1c363',
 ]
 const suffixes = ['windows-amd64.exe', 'darwin-arm64', 'darwin-amd64', 'linux-amd64']
