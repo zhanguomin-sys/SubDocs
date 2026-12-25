@@ -31,7 +31,7 @@
 
 ## GPT Image 2.6 {#gpt-image-2-6}
 
-终端生图工具 v0.15.0 的普通静态图默认使用 `gpt-image-2.6-sunburst` 和 2K 尺寸，也可以指定 `gpt-image-2.6-flare`。两个模型参数相同，都支持文生图、参考图、修图和多图，使用 `size`、`quality` 和 `output_format`，不使用 `resolution` 或 `aspect_ratio`。
+终端生图工具 v0.15.1 的普通静态图默认使用 `gpt-image-2.6-sunburst` 和 2K 尺寸，也可以指定 `gpt-image-2.6-flare`。两个模型参数相同，都支持文生图、参考图、修图和多图，使用 `size`、`quality` 和 `output_format`，不使用 `resolution` 或 `aspect_ratio`。
 
 下表列出一键生图工具开放的静态图参数范围。GIF 使用后面的动画参数。
 

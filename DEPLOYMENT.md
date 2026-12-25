@@ -22,7 +22,7 @@ node --test tests/*.test.mjs
 - `docs/public/install/codex-models.sh`
 - `docs/public/install/myautoapi-imagines-tool/install.ps1`
 - `docs/public/install/myautoapi-imagines-tool/install.sh`
-- `docs/public/install/myautoapi-imagines-tool/releases/v0.15.0/` 及旧版归档
+- `docs/public/install/myautoapi-imagines-tool/releases/v0.15.1/` 及旧版归档
 - `docs/public/install/myautoapi-imagines-tool/current/`
 - `docs/public/install/myautoapi-imagines-tool/latest.json`
 - `docs/public/download/myautoapi-quick-connect-windows-x64.json`
@@ -31,7 +31,7 @@ node --test tests/*.test.mjs
 
 ### 快速开始与接入助手
 
-Windows v1.3.17、macOS v1.3.22 和两条终端命令均由 Codex 自行管理模型发现、缓存和刷新。接入时移除旧的根级 `model_catalog_json` 引用，保留旧文件，不另建模型目录、系统定时任务或后台服务。旧版恢复脚本和已发布的检查程序归档继续保留。
+Windows v1.3.18、macOS v1.3.23 和两条终端命令均由 Codex 自行管理模型发现、缓存和刷新。接入时移除旧的根级 `model_catalog_json` 引用，保留旧文件，不另建模型目录、系统定时任务或后台服务。旧版恢复脚本和已发布的检查程序归档继续保留。
 
 将 `myautoapi-codex-installer/install/` 下的两份安装脚本同步到站点目录。发布时无需构建旧版检查程序。Windows 上用 Windows PowerShell 5.1 和 PowerShell 7 执行 `tests/install-codex-config.test.mjs` 的隔离测试。macOS 和 Linux 上用 `tests/install-codex-native.test.mjs` 检查实际分发的 Shell 脚本。覆盖首次接入、旧列表引用解除、保留缓存和 MCP、重复运行及失败回滚。使用模拟接口和临时用户目录，未使用真实账号请求模型。
 
@@ -39,8 +39,8 @@ Windows v1.3.17、macOS v1.3.22 和两条终端命令均由 Codex 自行管理�
 
 | 文件 | SHA-256 |
 | --- | --- |
-| Windows v1.3.17 EXE | `4e516772523e314eb1d3531ea02418303e361b4d8e68d081a67df52a69dd95c4` |
-| macOS v1.3.22 ZIP | `7cb94663cbd4673c8a3939508a26a6d12a069c7a86f33714d146491e708e36f9` |
+| Windows v1.3.18 EXE | `e3e600358b11af963d9fd1a2cd2faf1e22ac1b83e3d294b72bcd179ff7cb714b` |
+| macOS v1.3.23 ZIP | `dca4738f00592a1a4512e925959eaea00aa175be4ecec4486884c2f6d1ddd0c5` |
 | install.ps1（CRLF） | `26e14ff050c35ea55fccd665306a8d8ee8edd238215ed4af01e1fc0c2c66b8d7` |
 | install.ps1（Git 中的 LF） | `01cf6830703b31ece42d5d559dc94d0afdc998efa55175d800392ec3b2698579` |
 | install.sh | `efb91733db780a752433dcda86468a8897e8940d5f5eaa47d19fbc0c1e55ba68` |
@@ -67,13 +67,15 @@ v2 验证使用模拟升级和本地服务。Windows 两台隔离主机验证了
 
 ### 本地构建来源和验证范围
 
-Windows 助手 v1.3.17 使用已验证的 x64 EXE，内置生图工具 v0.15.0。Windows 原生隔离测试使用 v0.13.1 和 v0.15.0 的实际发行程序，模拟网站回传，检查全自动导入、再次导入、程序和 Skill、测试密钥、偏好和任务记录。两端都按内置版本判断是否升级，并覆盖不降级、失败重试和升级后版本核实。
+Windows 助手 v1.3.18 使用已验证的 x64 EXE，内置生图工具 v0.15.1。Windows 原生隔离测试先使用 v0.9.11 的安装目录和 v0.15.0 复现冲突，再升级到 v0.15.1，模拟网站回传，检查全自动导入、再次导入、程序和 Skill、测试密钥、偏好和任务记录。两端都按内置版本判断是否升级，并覆盖不降级、失败重试和升级后版本核实。
 
-macOS 助手 v1.3.22 对应本地提交 `0d6eacc`，内置生图工具 v0.15.0，私有仓库 Actions 运行 `51605844729` 在 Apple 芯片和 Intel Mac 上分别验证了同一份 ZIP 和 DMG，含原生启动、窗口、WebKit、签名、内置工具安装修复和快速开始 Shell 测试。分发的 ZIP 直接取自该次运行产物。站点提供含首次打开说明的通用 ZIP。DMG 超出 [Cloudflare Pages 的 25 MiB 单文件上限](https://developers.cloudflare.com/pages/platform/limits/)，不放入站点。内测版使用临时签名，尚未通过 Apple 公证。本条说的是接入助手的 Mac 构建范围。不要把接入助手的启动验证当作生图工具终端入口的验收。
+macOS 助手 v1.3.23 对应本地提交 `0eb4631`，内置生图工具 v0.15.1，私有仓库 Actions 运行 `51738042172` 在 Apple 芯片和 Intel Mac 上分别验证了同一份 ZIP 和 DMG，含原生启动、窗口、WebKit、签名、内置工具安装修复和快速开始 Shell 测试。分发的 ZIP 直接取自该次运行产物。站点提供含首次打开说明的通用 ZIP。DMG 超出 [Cloudflare Pages 的 25 MiB 单文件上限](https://developers.cloudflare.com/pages/platform/limits/)，不放入站点。内测版使用临时签名，尚未通过 Apple 公证。本条说的是接入助手的 Mac 构建范围。不要把接入助手的启动验证当作生图工具终端入口的验收。
 
 macOS 接入助手必须使用仓库工作流指定的 Go 1.25.0 构建。`.github/workflows/mac-quick-connect.yml` 和通用版工作流均通过 `actions/setup-go@v6` 固定 `go-version: '1.25.0'`。本地复现时也要使用 Go 1.25.0，并设置 `GOTOOLCHAIN=local`、`GOENV=off` 和 `GOWORK=off`。不要用其他 Go 版本生成 Universal 2 包，否则可能产生不同的 Mach-O 系统版本标记、签名输入或校验摘要。
 
-终端 v0.15.0 和两款助手共用 Mac 助手提交 `07a243e` 的 `image-source/`。构建脚本 `myautoapi-imagines-tool/release/build_async.py` 接收对应的 Mac 助手源码目录和带同名 JSON 的应用 ZIP。不要覆盖 v0.13.1 或更早的版本目录。
+终端 v0.15.1 和两款助手共用 Mac 助手提交 `0eb4631` 的 `image-source/`。构建脚本 `myautoapi-imagines-tool/release/build_async.py` 接收对应的 Mac 助手源码目录和带同名 JSON 的应用 ZIP。不要覆盖 v0.15.0 或更早的版本目录。
+
+旧版 Skill 迁移应覆盖清单完整、仅剩旧目录、内容修改、新旧目录并存、拒绝迁移链接或不明来源、备份失败回滚，以及重复运行只备份一次。
 
 先核验主站的异步修图接口，再发布工具和助手。连续修图时只引用同一用户和密钥下的有效成品。验证时应覆盖三轮连续编辑、文件变动、过期、密钥变动、蒙版、多图顺序及服务端拒绝后不自动重试。普通静态图默认使用 `gpt-image-2.6-sunburst` 和 2K，普通 GIF 和用户偏好保持原样。
 

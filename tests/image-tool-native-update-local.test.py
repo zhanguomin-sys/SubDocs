@@ -164,7 +164,7 @@ class NativeUpdateTest(unittest.TestCase):
                 skill = home / 'skills/myautoapi-image-video/SKILL.md'
                 self.assertTrue(old_skill.is_file())
                 run(local_program, ['install', '--keep-key'])
-                self.assertEqual(run(installed, ['version']).strip(), '0.15.0')
+                self.assertEqual(run(installed, ['version']).strip(), '0.15.1')
                 self.assertEqual(installed.read_bytes(), local_program.read_bytes())
                 self.assertFalse(old_skill.exists())
                 self.assertTrue(skill.is_file())
@@ -175,9 +175,9 @@ class NativeUpdateTest(unittest.TestCase):
                 state['requests'].clear()
                 published = (PUBLIC / 'latest.json').read_bytes()
                 metadata = json.loads(published)
-                self.assertEqual(metadata['version'], '0.15.0')
+                self.assertEqual(metadata['version'], '0.15.1')
                 release = metadata['files']['linux/amd64']
-                self.assertEqual(release['path'], 'releases/v0.15.0/myautoapi-imagines-tool-v0.15.0-linux-amd64')
+                self.assertEqual(release['path'], 'releases/v0.15.1/myautoapi-imagines-tool-v0.15.1-linux-amd64')
                 current_path = manifest_path.removesuffix('latest.json') + release['path']
                 state['content'][manifest_path] = published
                 state['content'][current_path] = (PUBLIC / release['path']).read_bytes()

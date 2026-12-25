@@ -106,6 +106,6 @@ test('documents Sunburst 2K for static images and preserves the ordinary GIF def
   assert.ok(imageToolDocSource.includes('普通静态图默认使用 gpt-image-2.6-sunburst 和 2K 尺寸'))
   assert.ok(imageToolDocSource.includes('普通 GIF 默认使用 gpt-image-2.6-flare'))
   assert.match(imageToolDocSource, /`gpt-image-2\.6-sunburst` \| 终端版默认静态图模型/)
-  assert.match(imageToolDocSource, /终端版 \*\*v0\.15\.0\*\*.*gpt-image-2\.6-sunburst.*2K.*异步/)
+  assert.match(imageToolDocSource, /终端版 \*\*v0\.15\.1\*\*.*gpt-image-2\.6-sunburst.*2K.*异步/)
   assert.doesNotMatch(imageToolDocSource, /未指定模型的任务默认使用 gpt-image-2\.6-flare/)
 })

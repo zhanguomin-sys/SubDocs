@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -215,4 +215,24 @@ test('Mac installer selects Intel, Apple silicon and translated shell payloads',
     assert.equal(result.status, 1)
     assert.match(result.stderr, /未检测到可输入的终端/)
   }
+})
+
+test('backs up a recognizable legacy Skill without its old tool manifest only once', { skip: !supported }, async t => {
+  const env = sandbox(t)
+  const skill = 'myautoapi-image-generation'
+  const legacy = join(env.CODEX_HOME, 'skills', skill)
+  const backups = join(env.CODEX_HOME, 'backups')
+  const original = '---\r\nname: myautoapi-image-generation\r\n---\r\n$CODEX_HOME/tools/myautoapi-imagines-tool/\r\nlocal changes'
+  mkdirSync(legacy, { recursive: true })
+  writeFileSync(join(legacy, 'SKILL.md'), original)
+  writeFileSync(join(legacy, 'local.md'), 'user notes')
+  const migrated = await bootstrap(env, fixture + '\n')
+  assert.ok(migrated('旧版生图 Skill 已完整备份'))
+  await bootstrap(env, '\n', { cached: true })
+  assert.ok(!existsSync(legacy))
+  const names = readdirSync(backups)
+  assert.equal(names.length, 1)
+  assert.equal(readFileSync(join(backups, names[0], skill, 'SKILL.md'), 'utf8'), original)
+  assert.equal(readFileSync(join(backups, names[0], skill, 'local.md'), 'utf8'), 'user notes')
+  verify(env)
 })
